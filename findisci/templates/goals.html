@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Goals{% endblock %}
+{% block heading %}Savings goals{% endblock %}
+{% block content %}
+<div class="row g-4">
+    {% for g in goals %}
+    {% set pct = ((g.saved_paise * 100) // g.target_paise) if g.target_paise else 0 %}
+    <div class="col-md-6 col-lg-4">
+        <div class="dash-card h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <h6 class="mb-0 fw-bold text-truncate">{{ g.name }}</h6>
+                <form method="POST" action="{{ url_for('goals.delete', goal_id=g.id) }}" onsubmit="return confirm('Delete this goal?')">
+                    <button class="btn btn-sm text-muted-custom p-0" title="Delete goal"><i class="bi bi-x-lg"></i></button></form>
+            </div>
+            <div class="d-flex justify-content-between align-items-end mb-2">
+                <h4 class="mb-0 text-success fw-bold">{{ g.saved | inr }}</h4>
+                <span class="text-muted-custom small">of {{ g.target | inr }}</span>
+            </div>
+            <div class="progress rule-bar my-2"><div class="progress-bar bg-success" style="width: {{ [pct, 100] | min }}%"></div></div>
+            <form method="POST" action="{{ url_for('goals.save', goal_id=g.id) }}" class="d-flex mt-auto pt-2">
+                <input type="text" inputmode="decimal" name="amount" class="form-control form-control-sm me-2" placeholder="+ ₹" required>
+                <button class="btn btn-sm btn-outline-success">Add</button>
+            </form>
+        </div>
+    </div>
+    {% endfor %}
+    <div class="col-md-6 col-lg-4">
+        <div class="dash-card h-100">
+            <h6 class="fw-bold mb-3">New goal</h6>
+            <form method="POST" action="{{ url_for('goals.add') }}">
+                <input type="text" name="name" class="form-control mb-2" placeholder="e.g. Emergency fund" required>
+                <input type="text" inputmode="decimal" name="target" class="form-control mb-3" placeholder="Target ₹" required>
+                <button class="btn-primary-custom w-100">Add goal</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

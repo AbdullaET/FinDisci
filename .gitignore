@@ -11,8 +11,12 @@ venv/
 .venv/
 env/
 
-# SQLite database
+# Local data: database, secret key, your own statements
 finance.db
+instance/
+statements/
+*.xls
+*.xlsx
 
 # IDE / Editor
 .vscode/
@@ -24,3 +28,6 @@ finance.db
 # OS files
 .DS_Store
 Thumbs.db
+
+# Test caches
+.pytest_cache/

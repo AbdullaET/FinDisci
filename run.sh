@@ -1,17 +1,14 @@
 #!/bin/bash
-
-# Ensure we're in the correct directory
+# Start FinDisci locally on http://127.0.0.1:5001
+set -e
 cd "$(dirname "$0")"
 
-# Activate virtual environment if it exists
 if [ -d "venv" ]; then
     source venv/bin/activate
 fi
 
-# Set Flask environment variables
-export FLASK_APP=app.py
-export FLASK_ENV=development
+export FLASK_APP=findisci
 export FLASK_DEBUG=1
 
-# Run the app
+flask setup   # creates or upgrades the database; safe to run every time
 flask run --host=127.0.0.1 --port=5001
