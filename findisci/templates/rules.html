@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Money rules{% endblock %}
+{% block heading %}Money rules{% endblock %}
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="dash-card">
+            <h6 class="fw-bold mb-3">Add a rule</h6>
+            <p class="small text-muted-custom">A monthly spending limit on one category. Refunds into that category count against what you spent.</p>
+            <form method="POST" action="{{ url_for('rules.add') }}">
+                <div class="mb-2"><label class="form-label small text-muted-custom">Category</label>
+                    <select name="category_id" class="form-select" required>
+                        {% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+                    </select></div>
+                <div class="mb-2"><label class="form-label small text-muted-custom">Monthly limit (₹)</label>
+                    <input type="text" inputmode="decimal" name="limit" class="form-control" placeholder="4000" required></div>
+                <div class="mb-3"><label class="form-label small text-muted-custom">Name (optional)</label>
+                    <input type="text" name="name" class="form-control" placeholder="Eating out up to ₹4,000 a month"></div>
+                <button class="btn-primary-custom w-100">Add rule</button>
+            </form>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="dash-card">
+            <h6 class="fw-bold mb-3">Your rules</h6>
+            {% for r in rules %}
+            <form method="POST" action="{{ url_for('rules.edit', rule_id=r.id) }}" class="row g-2 align-items-center mb-2">
+                <div class="col-md-5"><input type="text" name="name" class="form-control form-control-sm" value="{{ r.name }}" aria-label="Rule name"></div>
+                <div class="col-md-3 small text-muted-custom">{{ r.category.name }}</div>
+                <div class="col-md-2"><input type="text" name="limit" class="form-control form-control-sm" value="{{ '%.2f' | format(r.monthly_limit) }}" aria-label="Monthly limit"></div>
+                <div class="col-md-2 d-flex gap-1">
+                    <button class="btn btn-sm btn-outline-secondary" title="Save"><i class="bi bi-check-lg"></i></button>
+                    <button class="btn btn-sm text-danger" formaction="{{ url_for('rules.delete', rule_id=r.id) }}" onclick="return confirm('Delete this rule?')" title="Delete"><i class="bi bi-trash3"></i></button>
+                </div>
+            </form>
+            {% else %}
+            <p class="text-muted-custom mb-0">No rules yet.</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,13 @@
+<form method="GET" class="d-flex align-items-center">
+    {% for key, value in (extra_params or {}).items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+    <div class="input-group input-group-sm">
+        <span class="input-group-text bg-transparent border-secondary text-muted-custom border-end-0"><i class="bi bi-calendar3"></i></span>
+        <select name="month" class="form-select border-secondary border-start-0 ps-1" onchange="this.form.submit()" aria-label="Month">
+            {% set current = month.strftime('%Y-%m') %}
+            {% if month not in months %}<option value="{{ current }}" selected>{{ month.strftime('%B %Y') }}</option>{% endif %}
+            {% for m in months %}
+            <option value="{{ m.strftime('%Y-%m') }}" {{ 'selected' if m == month }}>{{ m.strftime('%B %Y') }}</option>
+            {% endfor %}
+        </select>
+    </div>
+</form>

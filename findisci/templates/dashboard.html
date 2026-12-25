@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block heading %}{{ month.strftime('%B %Y') }}{% endblock %}
+{% block header_right %}{% include "_month_picker.html" %}{% endblock %}
+{% block content %}
+{% if not has_transactions %}
+<div class="dash-card text-center py-5">
+    <i class="bi bi-upload fs-1 mb-3 d-block opacity-50"></i>
+    <h5>Start with one month of your bank statement</h5>
+    <p class="text-muted-custom">Import a CSV statement, then add one money rule to see how the month went.</p>
+    <a href="{{ url_for('importer.index') }}" class="btn-primary-custom d-inline-block text-decoration-none">Import a statement</a>
+</div>
+{% else %}
+
+<h5 class="mb-3">Money rules</h5>
+{% if not statuses %}
+<div class="dash-card">
+    <p class="mb-2">No rules yet. Pick one promise to keep this month, such as eating out up to ₹4,000.</p>
+    <a href="{{ url_for('rules.index') }}" class="btn btn-sm btn-primary-custom">Add a rule</a>
+</div>
+{% endif %}
+<div class="row g-4 mb-4">
+    {% for s in statuses %}
+    <div class="col-md-6 col-xl-4">
+        <div class="dash-card h-100 mb-0 rule-card" data-rule-id="{{ s.rule.id }}">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <h6 class="fw-bold mb-0">{{ s.rule.name }}</h6>
+                <span class="small fw-semibold status-{{ s.status }}">{{ s.label }}</span>
+            </div>
+            <div class="d-flex justify-content-between align-items-end mb-2">
+                <h4 class="mb-0 fw-bold status-{{ s.status }}">{{ s.spent | inr }}</h4>
+                <span class="text-muted-custom small">of {{ s.limit | inr }}</span>
+            </div>
+            <div class="progress rule-bar my-2">
+                <div class="progress-bar {{ 'bg-danger' if s.status == 'broken' else ('bg-warning' if s.status == 'close' else 'bg-success') }}" style="width: {{ [s.percent, 100] | min }}%"></div>
+            </div>
+            <dl class="row small mb-0 mt-3">
+                <dt class="col-6 text-muted-custom fw-normal">Spent</dt><dd class="col-6 text-end mb-1">{{ s.percent }}%</dd>
+                <dt class="col-6 text-muted-custom fw-normal">Left to spend</dt><dd class="col-6 text-end mb-1">{{ s.remaining | inr }}</dd>
+                <dt class="col-6 text-muted-custom fw-normal">Days left</dt><dd class="col-6 text-end mb-1">{{ s.days_left }}</dd>
+                {% if s.daily_allowance is not none %}
+                <dt class="col-6 text-muted-custom fw-normal">Per day from here</dt><dd class="col-6 text-end mb-1">{{ s.daily_allowance | inr }}</dd>
+                {% endif %}
+            </dl>
+            <a class="small" href="{{ url_for('transactions.index', month=month.strftime('%Y-%m'), category=s.rule.category_id) }}">See {{ s.rule.category.name }} transactions</a>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="dash-card mb-0">
+            <p class="text-muted-custom mb-1">Money out</p>
+            <h3 class="fw-bold mb-3">{{ money_out | inr }}</h3>
+            <p class="text-muted-custom mb-1">Money in</p>
+            <h3 class="fw-bold mb-0 text-success">{{ money_in | inr }}</h3>
+            {% if uncategorized %}
+            <p class="small mt-3 mb-0"><i class="bi bi-exclamation-circle text-warning"></i>
+                <a href="{{ url_for('transactions.index', month=month.strftime('%Y-%m')) }}">{{ uncategorized }} transaction{{ 's' if uncategorized != 1 }} need a category</a></p>
+            {% endif %}
+        </div>
+    </div>
+    <div class="col-md-8">
+        <div class="dash-card mb-0">
+            <h6 class="fw-bold mb-1">Spending by category</h6>
+            <p class="small text-muted-custom mb-3">Refunds are taken off the category they belong to.</p>
+            <table class="table table-sm">
+                {% for name, amount in by_category %}
+                <tr><td>{{ name }}</td><td class="text-end">{{ amount | inr }}</td></tr>
+                {% else %}
+                <tr><td class="text-muted-custom">Nothing spent this month.</td></tr>
+                {% endfor %}
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

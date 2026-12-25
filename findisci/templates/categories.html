@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Categories{% endblock %}
+{% block heading %}Categories{% endblock %}
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="dash-card">
+            <h6 class="fw-bold mb-2">Keyword rules</h6>
+            <p class="small text-muted-custom">When a keyword appears as a whole word in a statement line, the transaction gets that category. Your own merchant fixes always win. Changes apply to new imports.</p>
+            <table class="table table-sm align-middle">
+                {% for c in categories %}
+                <tr>
+                    <td class="fw-medium text-nowrap">{{ c.name }}</td>
+                    <td>
+                        {% for k in c.keywords | sort(attribute='keyword') %}
+                        <form method="POST" action="{{ url_for('categories.delete_keyword', keyword_id=k.id) }}" class="d-inline">
+                            <span class="badge bg-secondary bg-opacity-25 me-1 mb-1">{{ k.keyword }}
+                                <button class="btn btn-link p-0 ms-1 text-muted-custom" style="font-size: .7rem;" title="Remove {{ k.keyword }}"><i class="bi bi-x"></i></button></span>
+                        </form>
+                        {% endfor %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </table>
+        </div>
+        <div class="dash-card">
+            <h6 class="fw-bold mb-2">Merchants you've set</h6>
+            <table class="table table-sm">
+                {% for m in merchants %}
+                <tr><td>{{ m.merchant }}</td><td>{{ m.category.name }}</td>
+                    <td class="text-end"><form method="POST" action="{{ url_for('categories.forget_merchant', merchant_id=m.id) }}"><button class="btn btn-sm btn-link p-0">Forget</button></form></td></tr>
+                {% else %}
+                <tr><td class="text-muted-custom">None yet. Change a category on the Transactions page and it shows here.</td></tr>
+                {% endfor %}
+            </table>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="dash-card">
+            <h6 class="fw-bold mb-3">Add a keyword</h6>
+            <form method="POST" action="{{ url_for('categories.add_keyword') }}">
+                <input type="text" name="keyword" class="form-control mb-2" placeholder="e.g. CHAAYOS" required>
+                <select name="category_id" class="form-select mb-3">
+                    {% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+                </select>
+                <button class="btn-primary-custom w-100">Add keyword</button>
+            </form>
+        </div>
+        <div class="dash-card">
+            <h6 class="fw-bold mb-3">Add a category</h6>
+            <form method="POST" action="{{ url_for('categories.add_category') }}">
+                <input type="text" name="name" class="form-control mb-3" placeholder="e.g. Kids" required>
+                <button class="btn-primary-custom w-100">Add category</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
