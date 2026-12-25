@@ -4,9 +4,9 @@ FinDisci helps you keep the money promises you make to yourself. You import your
 bank statement, set a plain rule such as "eating out up to ₹4,000 a month", and
 see how the month is going against it.
 
-This is v2, milestone 3: **nudges, a cooling-off list and scheduled runs** on top
-of milestone 2's weekly review agent and MCP server and milestone 1's money rules
-and statement import. The adviser chat comes in milestone 4. FinDisci doubles as
+This is v2, milestone 4: **the adviser chat**, on top of milestone 3's nudges,
+cooling-off list and scheduled runs, milestone 2's weekly review agent and MCP
+server, and milestone 1's money rules and statement import. FinDisci doubles as
 a project for learning to build AI agents; [docs/agents.md](docs/agents.md)
 explains how the agent pieces work.
 
@@ -43,6 +43,11 @@ explains how the agent pieces work.
   or Windows Task Scheduler, checks for nudges every hour and has the agent write
   last week's review on Monday morning. The agent also says whether the week is
   worth a nudge; code always nudges if a rule broke.
+- **Adviser** (new in milestone 4): ask a question such as "Can I afford a
+  ₹12,000 phone this month?". An agent writes a plan, reads your data with
+  several tools, and answers with a verdict, its reasoning step by step and what
+  the data can't see. All the sums are done in code, every figure is checked,
+  and you can ask follow-ups. From the page or `flask ask "..."`.
 
 ## Run it locally
 
@@ -67,7 +72,7 @@ flask --app findisci import-statement samples/sample_statement.csv
 Then open the dashboard, add a rule for Eating out with a ₹4,000 limit, and pick
 November 2026.
 
-## Weekly review and the MCP server
+## Weekly review, adviser and the MCP server
 
 The review agent calls the Anthropic API, so set up credentials in the terminal
 that starts FinDisci:
@@ -80,6 +85,12 @@ Then open **Weekly review** in the app, or run:
 
 ```bash
 flask --app findisci weekly-review --week 2026-11-16
+```
+
+Ask the adviser on the **Adviser** page, or:
+
+```bash
+flask --app findisci ask "Can I afford a ₹12,000 phone this month?"
 ```
 
 The model is `claude-opus-5-6` unless you set `FINDISCI_MODEL`. To try the MCP
@@ -167,17 +178,19 @@ findisci/
   agent/
     data.py          read-only questions for agents; the one source of their numbers
     tools.py         tool schemas the model sees, and run_tool
+    llm.py           what the agents share: client, request, check for invented figures
     review.py        the weekly review agent's tool-calling loop
+    adviser.py       the adviser: plan, act with several tools, explain
   mcp_server.py      the same questions as an MCP server (python -m findisci.mcp_server)
-  blueprints/        pages: dashboard, transactions, import, rules, reviews, nudges,
+  blueprints/        pages: dashboard, transactions, import, rules, reviews, adviser, nudges,
                      cooling-off list, categories, goals
   templates/         Jinja + Bootstrap
-  cli.py             flask setup / import-statement / import-v1 / weekly-review /
+  cli.py             flask setup / import-statement / import-v1 / weekly-review / ask /
                      scheduled-run / scheduler
 migrations/          Alembic migrations (Flask-Migrate)
 samples/             synthetic statement for trying it out and for tests
 scripts/try_mcp.py   talks to the MCP server over stdio, no model needed
-docs/agents.md       how tool calling, the MCP server and scheduled runs work, and how to try them
+docs/agents.md       how tool calling, the MCP server, scheduled runs and the planning adviser work
 tests/               pytest (the agent tests use a fake model, so they're offline and free)
 ```
 

@@ -13,11 +13,14 @@ Every tool is read-only. Nothing here can add, change or delete a transaction,
 rule or goal.
 """
 
+from datetime import date
+
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from .agent import data
+from .agent.adviser import SYSTEM_PROMPT as ADVISER_PROMPT
 from .agent.review import SYSTEM_PROMPT
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False,
@@ -33,7 +36,7 @@ INSTRUCTIONS = (
 def build_server(app) -> MCPServer:
     """Make an MCP server whose tools read from ``app``'s database."""
     server = MCPServer(name="findisci", title="FinDisci", instructions=INSTRUCTIONS,
-                       version="2.0.0-m3")
+                       version="2.0.0-m4")
 
     def run(fn, *args):
         # Each call gets its own app context, so it uses the app's database
@@ -76,6 +79,24 @@ def build_server(app) -> MCPServer:
     def list_goals() -> dict:
         """Savings goals with target, saved so far and left to save."""
         return run(data.list_goals)
+
+    @server.tool(annotations=READ_ONLY)
+    def what_if_spend(amount: str, on_date: str, category: str | None = None) -> dict:
+        """What spending an amount (rupees, e.g. "12000") on a day (YYYY-MM-DD) would do to that month: for each rule on the category, spent so far and after, remaining, over_by_after, status before and after, would_break and daily allowance; plus the month's money in and out, left_from_income before and after, the cooling-off list total and what's left to save. Use it for "can I afford" questions instead of doing the sums."""
+        return run(data.what_if_spend, amount, category, on_date)
+
+    @server.tool(annotations=READ_ONLY)
+    def get_monthly_history(end_month: str, months: int | None = None, category: str | None = None) -> dict:
+        """Money in, money out and optionally one category's net spending for each month up to end_month (YYYY-MM), oldest first, with averages over months that have data. months is 1 to 12, default 3."""
+        return run(data.monthly_history, end_month, months, category)
+
+    @server.prompt(title="Ask the FinDisci adviser")
+    def adviser(question: str) -> str:
+        """Ask a question about your money, answered with a plan, the data tools and step-by-step reasoning."""
+        return (f"{ADVISER_PROMPT}\nToday is {date.today().isoformat()}. My question: {question}\n\n"
+                "There are no make_plan, update_plan or submit_answer tools here. Instead, write your "
+                "plan as a short numbered list first, then call the data tools, then give the answer, "
+                "the reasoning steps and any caveats as text.")
 
     @server.prompt(title="Weekly money review")
     def weekly_review(week_start: str) -> str:

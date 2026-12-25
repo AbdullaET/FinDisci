@@ -16,19 +16,16 @@ The loop is written out by hand, rather than with the SDK's tool runner, so
 every step is visible. docs/agents.md walks through it.
 """
 
-import os
-import re
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import Decimal, InvalidOperation
 
+from . import llm
 from .data import week_bounds
+from .llm import (DEFAULT_MODEL, FALLBACK_BETA, MAX_TOKENS, AgentError,  # noqa: F401 - re-exported
+                  resolve_model, tool_log_summary, unbacked_amounts)
 from .tools import SUBMIT_REVIEW, TOOLS, run_tool
 
-DEFAULT_MODEL = "claude-opus-5-6"
 MAX_TURNS = 12
-MAX_TOKENS = 16000
-FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 SYSTEM_PROMPT = """\
 You write a short weekly money review for one person in India who uses FinDisci \
@@ -58,7 +55,7 @@ everything held. When in doubt, choose false: the review is still saved on its p
 """
 
 
-class ReviewError(Exception):
+class ReviewError(AgentError):
     """The review couldn't be written. The message is meant for the person."""
 
 
@@ -77,28 +74,13 @@ class ReviewDraft:
     trigger: str = "page"  # "schedule" when the scheduler wrote it
 
 
-def resolve_model(model: str | None = None) -> str:
-    return model or os.environ.get("FINDISCI_MODEL") or DEFAULT_MODEL
-
-
 def make_client():
     """An Anthropic client using whatever credentials the environment has."""
-    import anthropic
-
-    try:
-        client = anthropic.Anthropic()
-    except anthropic.AnthropicError as exc:
-        raise ReviewError(_credentials_hint()) from exc
-    # The client is created even with no credentials and only fails on the first
-    # request, so check up front for a clearer message.
-    if not (client.api_key or client.auth_token or getattr(client, "credentials", None)):
-        raise ReviewError(_credentials_hint())
-    return client
+    return llm.make_client(ReviewError)
 
 
 def _credentials_hint() -> str:
-    return ("No Anthropic API credentials found. Run `ant auth login`, or set ANTHROPIC_API_KEY "
-            "in the terminal that starts FinDisci, then try again.")
+    return llm.credentials_hint()
 
 
 def write_weekly_review(week_start: date, client=None, model: str | None = None,
@@ -180,40 +162,12 @@ def write_weekly_review(week_start: date, client=None, model: str | None = None,
 
 
 def _call_model(client, model, messages):
-    import anthropic
-
-    try:
-        return client.beta.messages.create(
-            model=model,
-            max_tokens=MAX_TOKENS,
-            system=SYSTEM_PROMPT,
-            tools=TOOLS,
-            messages=messages,
-            output_config={"effort": "medium"},
-            # If the model declines, the API retries the same request on a fallback model.
-            betas=[FALLBACK_BETA],
-            fallbacks="default",
-        )
-    except anthropic.AuthenticationError as exc:
-        raise ReviewError(_credentials_hint()) from exc
-    except anthropic.NotFoundError as exc:
-        raise ReviewError(f"The model {model!r} isn't available to your account. "
-                          "Set FINDISCI_MODEL to one that is.") from exc
-    except anthropic.RateLimitError as exc:
-        raise ReviewError("Anthropic's rate limit was reached. Wait a minute and try again.") from exc
-    except anthropic.APIStatusError as exc:
-        raise ReviewError(f"The Anthropic API returned an error ({exc.status_code}): {exc.message}") from exc
-    except anthropic.APIConnectionError as exc:
-        raise ReviewError("Couldn't reach the Anthropic API. Check your internet connection.") from exc
-    except anthropic.AnthropicError as exc:
-        raise ReviewError(f"The Anthropic SDK reported an error: {exc}") from exc
+    return llm.call_model(client, model, system=SYSTEM_PROMPT, tools=TOOLS, messages=messages,
+                          effort="medium", error=ReviewError)
 
 
 def _result(tool_use_id, text, is_error):
-    block = {"type": "tool_result", "tool_use_id": tool_use_id, "content": text}
-    if is_error:
-        block["is_error"] = True
-    return block
+    return llm.tool_result(tool_use_id, text, is_error)
 
 
 def _check_submission(review) -> str | None:
@@ -232,48 +186,6 @@ def _check_submission(review) -> str | None:
                 for i in items):
             return f"{key} must be a list of {{rule, note}} objects."
     return None
-
-
-# ₹4,202 / ₹ 1,236.50 / Rs. 999 / INR 85000
-_AMOUNT_IN_TEXT = re.compile(r"(?:₹|\bRs\.?|\bINR)\s*([0-9][0-9,]*(?:\.[0-9]+)?)", re.IGNORECASE)
-_NUMBER = re.compile(r"[0-9][0-9,]*(?:\.[0-9]+)?")
-
-
-def _to_decimal(text: str):
-    try:
-        return Decimal(text.replace(",", "")).quantize(Decimal("0.01"))
-    except InvalidOperation:
-        return None
-
-
-def unbacked_amounts(review_text: str, tool_outputs: list[str]) -> list[str]:
-    """Rupee amounts in the review that no tool result contained.
-
-    ₹4,202 in the review is backed by "4202.00" in a tool result. A figure the
-    model worked out itself (say, a total of two categories) isn't, and gets
-    flagged so you know not to trust it.
-    """
-    known = set()
-    for output in tool_outputs:
-        for match in _NUMBER.findall(output):
-            value = _to_decimal(match)
-            if value is not None:
-                known.add(value)
-    flagged = []
-    for match in _AMOUNT_IN_TEXT.finditer(review_text):
-        value = _to_decimal(match.group(1))
-        if value is not None and value not in known:
-            flagged.append(match.group(0).strip())
-    return list(dict.fromkeys(flagged))
-
-
-def tool_log_summary(tool_log: list) -> list[str]:
-    """'get_rule_status(month=2026-11, as_of=2026-11-22)' lines for the page."""
-    lines = []
-    for entry in tool_log:
-        args = ", ".join(f"{k}={v}" for k, v in (entry.get("input") or {}).items() if v is not None)
-        lines.append(f"{entry['tool']}({args})" + (" (error)" if entry.get("error") else ""))
-    return lines
 
 
 def save_review(draft: ReviewDraft):
