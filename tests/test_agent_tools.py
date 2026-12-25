@@ -42,6 +42,7 @@ def test_every_read_tool_runs(imported):
         "get_rule_status": {"month": "2026-11", "as_of": None},
         "list_categories": {},
         "list_goals": {},
+        "get_cooling_off_list": {},
     }
     assert set(sample_input) == {t["name"] for t in READ_TOOLS}
     for name, arguments in sample_input.items():

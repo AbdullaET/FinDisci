@@ -18,6 +18,7 @@ GOOD_REVIEW = {
     "rules_slipped": [{"rule": "Eating out up to ₹4,000 a month",
                        "note": "Swiggy and Starbucks brought it to ₹3,232, with ₹768 left for 9 days."}],
     "suggestion": "Cook at home on two weeknights so the last ₹768 lasts the month.",
+    "speak_up": True,
 }
 
 
@@ -139,3 +140,15 @@ def test_unbacked_amounts_matching():
     assert unbacked_amounts("₹3,232 of ₹4,000, INR 4000.00", outputs) == []
     assert unbacked_amounts("₹3,233 and ₹3,233 again", outputs) == ["₹3,233"]
     assert unbacked_amounts("no money mentioned, 12 days", outputs) == []
+
+
+def test_submission_without_speak_up_is_returned_as_an_error(imported):
+    missing = {k: v for k, v in GOOD_REVIEW.items() if k != "speak_up"}
+    client = FakeClient([
+        response(tool_use("t1", "submit_review", missing)),
+        response(tool_use("t2", "submit_review", {**GOOD_REVIEW, "speak_up": False})),
+    ])
+    draft = write_weekly_review(MONDAY, client=client)
+    error = client.requests[1]["messages"][-1]["content"][0]
+    assert error["is_error"] and "speak_up" in error["content"]
+    assert draft.speak_up is False and draft.trigger == "page"

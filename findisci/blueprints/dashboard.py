@@ -8,6 +8,7 @@ from sqlalchemy import case, func
 from ..extensions import db
 from ..models import CREDIT, DEBIT, Category, Transaction
 from ..money import from_paise
+from ..nudges import open_nudges
 from ..periods import available_months, selected_month
 from ..rules import all_rule_statuses, month_bounds
 
@@ -52,4 +53,5 @@ def index():
         by_category=[(name, from_paise(paise)) for name, paise in by_category],
         uncategorized=uncategorized,
         has_transactions=Transaction.query.count() > 0,
+        nudge_items=open_nudges(limit=3),
     )

@@ -1,0 +1,18 @@
+{# Open nudges with a dismiss button. Needs `nudge_items`; `nudge_next` is where dismiss returns to. #}
+{% if nudge_items %}
+<div class="mb-4 nudge-list">
+    {% for n in nudge_items %}
+    <div class="dash-card d-flex align-items-start gap-3 py-3 mb-2 nudge nudge-{{ n.kind }}" data-nudge-id="{{ n.id }}">
+        <i class="bi {{ 'bi-exclamation-octagon text-danger' if n.kind == 'rule_broken' else ('bi-exclamation-triangle text-warning' if n.kind == 'rule_close' else ('bi-hourglass-bottom' if n.kind == 'cooling_off_ready' else 'bi-journal-check')) }} fs-5"></i>
+        <div class="flex-grow-1">
+            <div>{{ n.message }}</div>
+            <div class="small text-muted-custom">{{ n.created_at | localtime }} · <a href="{{ url_for(n.endpoint, **(n.endpoint_args or {})) }}">Open</a></div>
+        </div>
+        <form method="POST" action="{{ url_for('nudges.dismiss', nudge_id=n.id) }}">
+            <input type="hidden" name="next" value="{{ nudge_next or request.path }}">
+            <button class="btn btn-sm btn-outline-secondary" title="Dismiss">Dismiss</button>
+        </form>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}

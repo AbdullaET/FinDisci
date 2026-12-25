@@ -63,6 +63,11 @@ class RuleStatus:
     status: str  # on_track, close or broken
 
     @property
+    def over_by(self) -> Decimal:
+        """How far past the limit, or zero."""
+        return max(self.spent - self.limit, Decimal("0.00"))
+
+    @property
     def label(self):
         return {"on_track": "On track", "close": "Close to the limit",
                 "broken": "Over the limit"}[self.status]

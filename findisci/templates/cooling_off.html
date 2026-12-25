@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Cooling-off list{% endblock %}
+{% block heading %}Cooling-off list{% endblock %}
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="dash-card">
+            <h6 class="fw-bold mb-3">Add something you want to buy</h6>
+            <p class="small text-muted-custom">It waits here before you buy it, and FinDisci nudges you when the wait is over. A good habit: wait two days before any non-essential buy over ₹5,000.</p>
+            <form method="POST" action="{{ url_for('cooling_off.add') }}">
+                <div class="mb-2"><label class="form-label small text-muted-custom">What</label>
+                    <input type="text" name="name" class="form-control" placeholder="Noise-cancelling headphones" maxlength="128" required></div>
+                <div class="mb-2"><label class="form-label small text-muted-custom">Price (₹)</label>
+                    <input type="text" inputmode="decimal" name="amount" class="form-control" placeholder="18000" required></div>
+                <div class="mb-2"><label class="form-label small text-muted-custom">Wait</label>
+                    <select name="wait_hours" class="form-select">
+                        {% for hours, label in wait_choices %}<option value="{{ hours }}" {{ 'selected' if hours == default_wait }}>{{ label }}</option>{% endfor %}
+                    </select></div>
+                <div class="mb-2"><label class="form-label small text-muted-custom">Category (optional)</label>
+                    <select name="category_id" class="form-select">
+                        <option value="">None</option>
+                        {% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+                    </select></div>
+                <div class="mb-3"><label class="form-label small text-muted-custom">Why you want it (optional)</label>
+                    <input type="text" name="note" class="form-control" maxlength="255"></div>
+                <button class="btn-primary-custom w-100">Start the wait</button>
+            </form>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        <div class="dash-card">
+            <h6 class="fw-bold mb-3">Waiting</h6>
+            {% for p in waiting %}
+            {% set ready = p.is_ready(now) %}
+            <div class="d-flex justify-content-between align-items-start py-2 border-bottom purchase" data-purchase-id="{{ p.id }}" style="border-color: var(--border-color) !important;">
+                <div>
+                    <div class="fw-semibold">{{ p.name }} <span class="text-muted-custom fw-normal">{{ p.amount | inr }}</span></div>
+                    <div class="small text-muted-custom">
+                        {% if p.category %}{{ p.category.name }} · {% endif %}added {{ p.added_at | localtime('%d %b') }} ·
+                        {% if ready %}<span class="text-success">wait over</span>{% else %}wait ends {{ p.ready_at | localtime }}{% endif %}
+                    </div>
+                    {% if p.note %}<div class="small">“{{ p.note }}”</div>{% endif %}
+                </div>
+                <form method="POST" action="{{ url_for('cooling_off.decide', item_id=p.id) }}" class="d-flex gap-2 flex-shrink-0">
+                    {% if ready %}
+                    <button name="decision" value="bought" class="btn btn-sm btn-outline-success">I bought it</button>
+                    <button name="decision" value="dropped" class="btn btn-sm btn-outline-secondary">Drop it</button>
+                    {% else %}
+                    <button name="decision" value="dropped" class="btn btn-sm btn-outline-secondary">Drop it</button>
+                    <button name="decision" value="bought" class="btn btn-sm btn-link text-muted-custom p-0">Bought it anyway</button>
+                    {% endif %}
+                </form>
+            </div>
+            {% else %}
+            <p class="text-muted-custom mb-0">Nothing waiting. Next time you feel like buying something big, put it here first.</p>
+            {% endfor %}
+        </div>
+        {% if decided %}
+        <div class="dash-card">
+            <h6 class="fw-bold mb-3">Decided</h6>
+            <table class="table table-sm small mb-0">
+                {% for p in decided %}
+                <tr>
+                    <td>{{ p.name }}</td><td class="text-end">{{ p.amount | inr }}</td>
+                    <td class="{{ 'text-success' if p.status == 'dropped' else '' }}">{{ 'Dropped' if p.status == 'dropped' else 'Bought' }}</td>
+                    <td class="text-muted-custom">{{ p.decided_at | localtime('%d %b') }}</td>
+                    <td><form method="POST" action="{{ url_for('cooling_off.decide', item_id=p.id) }}"><button name="decision" value="waiting" class="btn btn-link btn-sm p-0">Undo</button></form></td>
+                </tr>
+                {% endfor %}
+            </table>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

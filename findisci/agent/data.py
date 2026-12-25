@@ -14,7 +14,8 @@ from datetime import date, timedelta
 from sqlalchemy import case, func
 
 from ..extensions import db
-from ..models import CREDIT, DEBIT, Category, Goal, MoneyRule, Transaction
+from ..models import (CREDIT, DEBIT, PURCHASE_WAITING, Category, Goal, MoneyRule,
+                      PlannedPurchase, Transaction, utc_naive)
 from ..money import from_paise
 from ..periods import parse_month
 from ..rules import rule_status as _rule_status
@@ -192,6 +193,27 @@ def list_goals() -> dict:
                 "left_to_save": rupees(max(g.target_paise - g.saved_paise, 0)),
             }
             for g in Goal.query.order_by(Goal.id)
+        ],
+    }
+
+
+def cooling_off_list(now=None) -> dict:
+    """Planned purchases still waiting, oldest first, and whether each wait is over."""
+    moment = utc_naive(now)
+    items = (PlannedPurchase.query.filter_by(status=PURCHASE_WAITING)
+             .order_by(PlannedPurchase.added_at).all())
+    return {
+        "currency": "INR",
+        "waiting": [
+            {
+                "item": p.name,
+                "amount": rupees(p.amount_paise),
+                "category": p.category.name if p.category else None,
+                "added_on": p.added_at.date().isoformat(),
+                "wait_hours": p.wait_hours,
+                "wait_over": moment >= p.ready_at,
+            }
+            for p in items
         ],
     }
 

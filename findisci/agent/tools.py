@@ -84,6 +84,17 @@ READ_TOOLS = [
         "strict": True,
     },
     {
+        "name": "get_cooling_off_list",
+        "description": (
+            "Planned purchases waiting out their cooling-off period before the person buys them: "
+            "name, amount, category, when it was added and whether the wait is over. Use it to see "
+            "what upcoming spending they are thinking about."
+        ),
+        "input_schema": {"type": "object", "properties": {}, "required": [],
+                         "additionalProperties": False},
+        "strict": True,
+    },
+    {
         "name": "list_goals",
         "description": "Savings goals with target, saved so far and left to save.",
         "input_schema": {"type": "object", "properties": {}, "required": [],
@@ -119,8 +130,11 @@ SUBMIT_REVIEW = {
                               "description": "Rules that were close or broken at the end of the week."},
             "suggestion": {"type": "string",
                            "description": "One concrete change for next week that the person can accept or reject."},
+            "speak_up": {"type": "boolean",
+                         "description": ("True if something this week needs the person's attention now, so "
+                                         "they get a nudge to read it. False for a quiet week.")},
         },
-        "required": ["summary", "rules_held", "rules_slipped", "suggestion"],
+        "required": ["summary", "rules_held", "rules_slipped", "suggestion", "speak_up"],
         "additionalProperties": False,
     },
     "strict": True,
@@ -135,6 +149,7 @@ _HANDLERS = {
     "get_rule_status": lambda a: data.rule_status(a["month"], a.get("as_of")),
     "list_categories": lambda a: data.list_categories(),
     "list_goals": lambda a: data.list_goals(),
+    "get_cooling_off_list": lambda a: data.cooling_off_list(),
 }
 
 

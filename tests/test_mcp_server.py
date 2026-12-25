@@ -22,7 +22,7 @@ def test_lists_read_only_tools_and_the_review_prompt(app):
     tools, prompts = asyncio.run(go())
     names = {t.name for t in tools.tools}
     assert names == {"get_spending_summary", "get_transactions", "get_rule_status",
-                     "list_categories", "list_goals"}
+                     "list_categories", "list_goals", "get_cooling_off_list"}
     assert all(t.annotations.read_only_hint for t in tools.tools)
     assert [p.name for p in prompts.prompts] == ["weekly_review"]
 

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Nudges{% endblock %}
+{% block heading %}Nudges{% endblock %}
+{% block header_right %}
+<form method="POST" action="{{ url_for('nudges.check') }}"><button class="btn btn-sm btn-outline-secondary">Check now</button></form>
+{% endblock %}
+{% block content %}
+<p class="text-muted-custom small">FinDisci speaks up when a rule is close to its limit or over it, when last month ended over a limit, when something on your cooling-off list has waited long enough, and when a scheduled weekly review needs a look. Each thing is said once, the most important first, and at most {{ cap }} a day. Imports check straight away; the scheduler checks every hour (see docs/agents.md).</p>
+
+{% set nudge_items = open_items %}
+{% set nudge_next = url_for('nudges.index') %}
+{% if open_items %}
+{% include "_nudge_list.html" %}
+<form method="POST" action="{{ url_for('nudges.dismiss_all') }}" class="mb-4"><button class="btn btn-sm btn-link p-0">Dismiss all</button></form>
+{% else %}
+<div class="dash-card"><p class="text-muted-custom mb-0">Nothing needs you right now.</p></div>
+{% endif %}
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="dash-card">
+            <h6 class="fw-bold mb-3">Dismissed</h6>
+            <table class="table table-sm small mb-0">
+                {% for n in dismissed %}
+                <tr><td class="text-muted-custom text-nowrap">{{ n.created_at | localtime('%d %b') }}</td><td>{{ n.message }}</td></tr>
+                {% else %}
+                <tr><td class="text-muted-custom">None yet.</td></tr>
+                {% endfor %}
+            </table>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="dash-card">
+            <h6 class="fw-bold mb-1">Scheduled runs</h6>
+            <p class="small text-muted-custom">What <code>flask scheduled-run</code> and <code>flask scheduler</code> did. Runs that had nothing to do aren't listed.</p>
+            <table class="table table-sm small mb-0 job-runs">
+                {% for r in runs %}
+                <tr>
+                    <td class="text-nowrap">{{ r.job }}<br><span class="text-muted-custom">{{ r.period_key }}</span></td>
+                    <td class="text-nowrap {{ 'text-success' if r.status == 'ok' else ('text-danger' if r.status == 'failed' else '') }}">{{ r.status }}{% if r.attempts > 1 %} ({{ r.attempts }} tries){% endif %}</td>
+                    <td>{{ r.detail or '' }}<br><span class="text-muted-custom">{{ r.started_at | localtime }}</span></td>
+                </tr>
+                {% else %}
+                <tr><td class="text-muted-custom">The scheduler hasn't run yet.</td></tr>
+                {% endfor %}
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
