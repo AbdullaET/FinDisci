@@ -29,9 +29,14 @@ def days_left(month_start: date, today: date) -> int:
     return last.day - today.day + 1
 
 
-def net_spent_paise(category_id: int, month_start: date) -> int:
-    """Money out minus refunds in, for a category in a month, never below zero."""
+def net_spent_paise(category_id: int, month_start: date, until: date | None = None) -> int:
+    """Money out minus refunds in, for a category in a month, never below zero.
+
+    ``until`` stops counting after that day, to see the month as it stood then.
+    """
     first, last = month_bounds(month_start)
+    if until is not None:
+        last = min(last, until)
     signed = case(
         (Transaction.direction == DEBIT, Transaction.amount_paise),
         (Transaction.direction == CREDIT, -Transaction.amount_paise),
@@ -63,9 +68,14 @@ class RuleStatus:
                 "broken": "Over the limit"}[self.status]
 
 
-def rule_status(rule: MoneyRule, month_start: date, today: date | None = None) -> RuleStatus:
+def rule_status(rule: MoneyRule, month_start: date, today: date | None = None,
+                as_of: date | None = None) -> RuleStatus:
+    """Where a rule stands. ``as_of`` counts spending only up to that day and
+    counts days left from it, so a past week can be seen as it stood then."""
+    if as_of is not None:
+        today = as_of
     today = today or date.today()
-    spent_paise = net_spent_paise(rule.category_id, month_start)
+    spent_paise = net_spent_paise(rule.category_id, month_start, until=as_of)
     limit_paise = rule.monthly_limit_paise
     remaining_paise = max(limit_paise - spent_paise, 0)
     left = days_left(month_start, today)

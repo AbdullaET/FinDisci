@@ -1,0 +1,92 @@
+"""FinDisci as an MCP server.
+
+MCP (Model Context Protocol) is a standard way for an AI app to discover and
+call tools that live somewhere else. This server offers the same read-only
+questions the weekly review agent uses (``findisci/agent/data.py``), so Claude
+Desktop, Claude Code or any other MCP client can look at your FinDisci data.
+
+Run it with ``python -m findisci.mcp_server`` from the repo folder. It talks
+MCP over stdin/stdout, so you don't run it by hand: an MCP client starts it.
+docs/agents.md has the setup for Claude Desktop and Claude Code.
+
+Every tool is read-only. Nothing here can add, change or delete a transaction,
+rule or goal.
+"""
+
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
+
+from .agent import data
+from .agent.review import SYSTEM_PROMPT
+
+READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False,
+                            idempotentHint=True, openWorldHint=False)
+
+INSTRUCTIONS = (
+    "FinDisci tracks one person's spending in India against money rules they set "
+    "themselves (monthly limits per category). Amounts are rupee strings. Quote figures "
+    "exactly as the tools return them and don't do arithmetic of your own."
+)
+
+
+def build_server(app) -> MCPServer:
+    """Make an MCP server whose tools read from ``app``'s database."""
+    server = MCPServer(name="findisci", title="FinDisci", instructions=INSTRUCTIONS,
+                       version="2.0.0-m2")
+
+    def run(fn, *args):
+        # Each call gets its own app context, so it uses the app's database
+        # session and gives it back afterwards.
+        # A ToolInputError becomes a ToolError, so the client sees what was wrong
+        # with its input (any other exception shows only a generic message).
+        with app.app_context():
+            try:
+                return fn(*args)
+            except data.ToolInputError as exc:
+                raise ToolError(str(exc)) from exc
+
+    @server.tool(annotations=READ_ONLY)
+    def get_spending_summary(start_date: str, end_date: str) -> dict:
+        """Money in, money out and net spending per category between two dates (YYYY-MM-DD, both included). Refunds are netted against their category."""
+        return run(data.spending_summary, start_date, end_date)
+
+    @server.tool(annotations=READ_ONLY)
+    def get_transactions(start_date: str, end_date: str, category: str | None = None,
+                         limit: int | None = None) -> dict:
+        """Transactions between two dates (YYYY-MM-DD), newest first. Optionally one category; limit 1 to 200, default 50."""
+        return run(data.get_transactions, start_date, end_date, category, limit)
+
+    @server.tool(annotations=READ_ONLY)
+    def get_rule_status(month: str, as_of: str | None = None) -> dict:
+        """Every money rule for a month (YYYY-MM): limit, spent, remaining, over_by, days left and status. With as_of (YYYY-MM-DD), spending counts only up to that day, as it stood then; without it, the whole month counts."""
+        return run(data.rule_status, month, as_of)
+
+    @server.tool(annotations=READ_ONLY)
+    def list_categories() -> dict:
+        """The names of all spending categories."""
+        return run(data.list_categories)
+
+    @server.tool(annotations=READ_ONLY)
+    def list_goals() -> dict:
+        """Savings goals with target, saved so far and left to save."""
+        return run(data.list_goals)
+
+    @server.prompt(title="Weekly money review")
+    def weekly_review(week_start: str) -> str:
+        """Ask the assistant for a FinDisci weekly review of the week starting week_start (a Monday, YYYY-MM-DD)."""
+        start, end = data.week_bounds(data._parse_date(week_start, "week_start"))
+        return (f"{SYSTEM_PROMPT}\nWrite my weekly review for {start} (Monday) to {end} (Sunday). "
+                "Instead of calling submit_review, reply with the review as text.")
+
+    return server
+
+
+def main():
+    from . import create_app
+
+    build_server(create_app()).run("stdio")
+
+
+if __name__ == "__main__":
+    main()

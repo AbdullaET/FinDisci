@@ -143,3 +143,31 @@ class Goal(db.Model):
     @property
     def saved(self):
         return from_paise(self.saved_paise)
+
+
+REVIEW_PENDING = "pending"
+REVIEW_ACCEPTED = "accepted"
+REVIEW_REJECTED = "rejected"
+
+
+class WeeklyReview(db.Model):
+    """A review the agent wrote for one Monday-to-Sunday week.
+
+    The agent only ever writes these rows. Accepting its suggestion records your
+    decision; it doesn't change any rule by itself.
+    """
+
+    __tablename__ = "weekly_reviews"
+
+    id = db.Column(db.Integer, primary_key=True)
+    week_start = db.Column(db.Date, nullable=False, index=True)
+    week_end = db.Column(db.Date, nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), default=_utcnow, nullable=False)
+    model = db.Column(db.String(64), nullable=False)
+    summary = db.Column(db.Text, nullable=False)
+    rules_held = db.Column(db.JSON, nullable=False, default=list)
+    rules_slipped = db.Column(db.JSON, nullable=False, default=list)
+    suggestion = db.Column(db.Text, nullable=False)
+    suggestion_status = db.Column(db.String(16), nullable=False, default=REVIEW_PENDING)
+    unbacked_amounts = db.Column(db.JSON, nullable=False, default=list)
+    tool_log = db.Column(db.JSON, nullable=False, default=list)

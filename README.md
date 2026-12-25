@@ -4,9 +4,11 @@ FinDisci helps you keep the money promises you make to yourself. You import your
 bank statement, set a plain rule such as "eating out up to ₹4,000 a month", and
 see how the month is going against it.
 
-This is v2, milestone 1: **one money rule tracked against a month of your own
-bank statement.** The weekly review agent, nudges and email parsing come in later
-milestones.
+This is v2, milestone 2: **a weekly review agent and an MCP server** on top of
+milestone 1's money rules and statement import. Nudges, the cooling-off list and
+email parsing come in later milestones. FinDisci doubles as a project for
+learning to build AI agents; [docs/agents.md](docs/agents.md) explains how the
+agent pieces work.
 
 ## What it does now
 
@@ -23,6 +25,13 @@ milestones.
   can spend per day from here. Refunds come off what you spent.
 - **Quick add** for cash, with the date you choose.
 - Keeps v1's **savings goals** and **CSV export**.
+- **Weekly review** (new in milestone 2): an AI agent looks at one week through
+  read-only tools and writes a short review of which rules held and which
+  slipped, with one suggestion you can accept or reject. Every rupee figure in it
+  is checked against your data, and any figure that isn't is flagged. It needs
+  Anthropic API credentials; see below.
+- **MCP server** (new in milestone 2): the same read-only tools for Claude
+  Desktop, Claude Code or any MCP client, so you can ask Claude about your money.
 
 ## Run it locally
 
@@ -46,6 +55,27 @@ flask --app findisci import-statement samples/sample_statement.csv
 
 Then open the dashboard, add a rule for Eating out with a ₹4,000 limit, and pick
 November 2026.
+
+## Weekly review and the MCP server
+
+The review agent calls the Anthropic API, so set up credentials in the terminal
+that starts FinDisci:
+
+```bash
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+```
+
+Then open **Weekly review** in the app, or run:
+
+```bash
+flask --app findisci weekly-review --week 2026-11-16
+```
+
+The model is `claude-opus-5-6` unless you set `FINDISCI_MODEL`. To try the MCP
+server without any model, run `python scripts/try_mcp.py 2026-11`. Setup for
+Claude Desktop and Claude Code is in [docs/agents.md](docs/agents.md).
+
+Never commit an API key. Keep it in your shell or in `ant auth login`.
 
 ## Import your own statement
 
@@ -99,12 +129,19 @@ findisci/
   ingest/            statement parsing (plain Python) and import with de-duplication
   categorize.py      merchant extraction, keyword and merchant rules
   rules.py           rules engine: all money math happens here and in SQL
-  blueprints/        pages: dashboard, transactions, import, rules, categories, goals
+  agent/
+    data.py          read-only questions for agents; the one source of their numbers
+    tools.py         tool schemas the model sees, and run_tool
+    review.py        the weekly review agent's tool-calling loop
+  mcp_server.py      the same questions as an MCP server (python -m findisci.mcp_server)
+  blueprints/        pages: dashboard, transactions, import, rules, reviews, categories, goals
   templates/         Jinja + Bootstrap
-  cli.py             flask setup / import-statement / import-v1
+  cli.py             flask setup / import-statement / import-v1 / weekly-review
 migrations/          Alembic migrations (Flask-Migrate)
 samples/             synthetic statement for trying it out and for tests
-tests/               pytest
+scripts/try_mcp.py   talks to the MCP server over stdio, no model needed
+docs/agents.md       how tool calling and the MCP server work, and how to try them
+tests/               pytest (the agent tests use a fake model, so they're offline and free)
 ```
 
 After changing a model, create a migration with
