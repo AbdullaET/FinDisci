@@ -189,3 +189,12 @@
 .source-badge { font-size: 0.7rem; }
 .table-sm td, .table-sm th { padding: 0.5rem 0.4rem; }
 .cat-select { min-width: 150px; padding: 0.25rem 0.5rem; font-size: 0.85rem; }
+
+/* Adviser (milestone 4) */
+.verdict { font-weight: 600; }
+.verdict-yes { background-color: #15803d; }
+.verdict-no { background-color: #b91c1c; }
+.verdict-yes_but { background-color: #b45309; }
+.verdict-not_enough_data { background-color: #475569; }
+.verdict-not_yes_no { background-color: var(--accent); }
+.plan-steps i { margin-right: 6px; }

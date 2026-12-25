@@ -50,6 +50,15 @@ def net_spent_paise(category_id: int, month_start: date, until: date | None = No
     return max(int(total), 0)
 
 
+def status_for(spent_paise: int, limit_paise: int) -> str:
+    """on_track under 80% of the limit, close from 80%, broken over the limit."""
+    if spent_paise > limit_paise:
+        return "broken"
+    if spent_paise >= limit_paise * CLOSE_RATIO:
+        return "close"
+    return "on_track"
+
+
 @dataclass
 class RuleStatus:
     rule: MoneyRule
@@ -85,12 +94,7 @@ def rule_status(rule: MoneyRule, month_start: date, today: date | None = None,
     remaining_paise = max(limit_paise - spent_paise, 0)
     left = days_left(month_start, today)
 
-    if spent_paise > limit_paise:
-        status = "broken"
-    elif spent_paise >= limit_paise * CLOSE_RATIO:
-        status = "close"
-    else:
-        status = "on_track"
+    status = status_for(spent_paise, limit_paise)
 
     allowance = None
     if left > 0:

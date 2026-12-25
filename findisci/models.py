@@ -275,3 +275,49 @@ class JobRun(db.Model):
     detail = db.Column(db.Text, nullable=True)
 
     __table_args__ = (db.UniqueConstraint("job", "period_key", name="uq_job_runs_job_period"),)
+
+
+class AdviserConversation(db.Model):
+    """A thread of questions to the adviser, so follow-ups keep their context."""
+
+    __tablename__ = "adviser_conversations"
+
+    id = db.Column(db.Integer, primary_key=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=_utcnow, nullable=False)
+    title = db.Column(db.String(160), nullable=False)
+    turns = db.relationship("AdviserTurn", back_populates="conversation",
+                            order_by="AdviserTurn.position", cascade="all, delete-orphan")
+
+
+class AdviserTurn(db.Model):
+    """One question and the adviser's answer, with the plan it followed.
+
+    Like weekly reviews, these are the only rows the adviser writes. It never
+    changes a transaction, rule or goal.
+    """
+
+    __tablename__ = "adviser_turns"
+
+    id = db.Column(db.Integer, primary_key=True)
+    conversation_id = db.Column(db.Integer, db.ForeignKey("adviser_conversations.id"),
+                                nullable=False, index=True)
+    position = db.Column(db.Integer, nullable=False)  # 1 for the first question
+    created_at = db.Column(db.DateTime(timezone=True), default=_utcnow, nullable=False)
+    as_of = db.Column(db.Date, nullable=False)  # the day the adviser took as "today"
+    question = db.Column(db.Text, nullable=False)
+    model = db.Column(db.String(64), nullable=False)
+    answer = db.Column(db.Text, nullable=False)
+    # yes, no, yes_but, not_enough_data or not_yes_no
+    verdict = db.Column(db.String(24), nullable=False)
+    reasoning = db.Column(db.JSON, nullable=False, default=list)   # explanation steps
+    caveats = db.Column(db.JSON, nullable=False, default=list)
+    follow_ups = db.Column(db.JSON, nullable=False, default=list)  # suggested next questions
+    plan = db.Column(db.JSON, nullable=False, default=list)        # final [{step, status}]
+    plan_versions = db.Column(db.Integer, nullable=False, default=1)
+    tool_log = db.Column(db.JSON, nullable=False, default=list)
+    unbacked_amounts = db.Column(db.JSON, nullable=False, default=list)
+    rounds = db.Column(db.Integer, nullable=False, default=0)
+    conversation = db.relationship("AdviserConversation", back_populates="turns")
+
+    __table_args__ = (db.UniqueConstraint("conversation_id", "position",
+                                          name="uq_adviser_turns_position"),)

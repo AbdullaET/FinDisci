@@ -15,6 +15,10 @@ numbers.
 Milestone 3 lets FinDisci work on its own: **scheduled runs** (Part 3) and
 **deciding when to speak up** (Part 4).
 
+Milestone 4 adds the **adviser** (Part 5): you ask a question in plain words and
+an agent plans how to answer it, calls several tools and explains its answer step
+by step.
+
 ```
                        findisci/agent/data.py   (read-only questions, all the numbers)
                           ^                ^
@@ -25,10 +29,15 @@ Milestone 3 lets FinDisci work on its own: **scheduled runs** (Part 3) and
           |                                          |
    findisci/agent/review.py                  Claude Desktop / Claude Code /
    (the tool-calling loop)                   scripts/try_mcp.py
+   findisci/agent/adviser.py
+   (plan, act, explain)
           ^
           |
-   Weekly review page  /  flask weekly-review
+   Weekly review and Adviser pages  /  flask weekly-review, flask ask
 ```
+
+`findisci/agent/llm.py` holds what both agents share: the client, the request,
+and the check for invented figures.
 
 ## The ground rule
 
@@ -40,7 +49,7 @@ things enforce that:
   calculate.
 - The system prompt tells the model to copy figures exactly and to do no
   arithmetic.
-- After the review is written, `unbacked_amounts()` in `review.py` checks every
+- After the review is written, `unbacked_amounts()` in `llm.py` checks every
   `₹` amount in it against the numbers that appeared in tool results. Anything
   that didn't is shown in red on the review card. This is a cheap, honest check:
   it can't prove a sentence is true, but it catches invented totals.
@@ -351,6 +360,131 @@ itself goes through the same dedupe and daily cap as every other. The nudge text
 is fixed wording, never the model's: the review page is where its words live,
 next to the check for invented figures.
 
+## Part 5: an agent that plans
+
+The weekly review always does the same job, so its loop just calls tools until
+it hands in a review. An adviser question can be anything: "Can I afford a
+₹12,000 phone this month?", "Is this a normal month for eating out?", "What
+should I cut to keep my rules?". Each needs a different path through the data.
+A model can find that path by itself, but then you can't see it, check it, or
+stop it wandering. `findisci/agent/adviser.py` makes the path explicit, in three
+stages.
+
+### 1. Plan first, in a tool
+
+The first call must be `make_plan`: the question restated as a goal and two to
+five steps, each naming the tools it expects to use:
+
+```json
+{"goal": "Check whether a ₹12,000 phone fits this month.",
+ "steps": [
+   {"step": "See what ₹12,000 does to the month and any Shopping rule", "tools": ["what_if_spend"]},
+   {"step": "Check whether this month's spending is typical", "tools": ["get_monthly_history"]},
+   {"step": "Look at what's already waiting on the cooling-off list", "tools": ["get_cooling_off_list"]}
+ ]}
+```
+
+Writing the plan as a tool call, not prose, gives you structured steps you can
+store, show and check. And code holds the model to it: **any data tool called
+before `make_plan` comes back as an error** saying to plan first. A plan that
+names a tool that doesn't exist is refused too.
+
+### 2. Act, in parallel where it can
+
+The model then calls the data tools. Steps that don't depend on each other go
+out in the same turn: one assistant message with several `tool_use` blocks, whose
+results all go back in one user message, matched by id (the same rule as in Part
+1, step 4). Asking for parallel calls in the prompt is enough; the API does the
+rest.
+
+After each turn it calls `update_plan` with every step marked `todo`, `done` or
+`skipped`, and a one-line reason. This is where a plan earns its keep: when a
+result surprises it (there's no rule on Shopping, this month has no transactions
+yet), it changes the plan instead of ploughing on. The page shows how many times
+the plan changed.
+
+### 3. Explain, and only when the plan is finished
+
+It finishes with `submit_answer`:
+
+| Field | What it holds |
+|---|---|
+| `answer` | Two or three sentences, the answer first |
+| `verdict` | `yes`, `no`, `yes_but` (works with a trade-off), `not_enough_data`, or `not_yes_no` |
+| `reasoning` | Two to five steps showing how it got there, each quoting its figures |
+| `caveats` | What the data can't see, such as cash or a statement not imported yet |
+| `follow_ups` | Up to three questions you might ask next; the page shows them as buttons |
+
+Code refuses the answer **while any plan step is still `todo`** (the error says
+which), and **if no data tool succeeded**, so an answer can't skip its own plan
+or rest on nothing. Then, as for the review, every `₹` amount in the answer,
+reasoning and caveats is checked against the tool results. Amounts you wrote in
+your question count as backed, so "a ₹12,000 phone" isn't flagged.
+
+### New tools that do the sums
+
+"Can I afford it?" is arithmetic: what's left after the spend, whether it breaks
+a rule, what's typical. The ground rule says the model never does arithmetic, so
+milestone 4 adds two tools that do it in code (`data.py`):
+
+- **`what_if_spend(amount, category, on_date)`**: for each rule on the category,
+  spent so far and after, remaining now and after, `over_by_after`,
+  `status_after`, `would_break` and the daily allowance before and after; plus
+  the month's money in and out so far, what's left of income before and after,
+  the cooling-off list total and what's left to save for goals.
+- **`get_monthly_history(end_month, months, category)`**: money in, money out and
+  one category's spending per month, with averages over months that have data.
+
+The general lesson: when a model keeps wanting to calculate something, give it a
+tool that returns the calculated figure. It's cheaper than checking its maths.
+
+### A budget, and a warning before it runs out
+
+A plan can grow, so code sets limits: at most 10 rounds and 16 data tool calls
+per question. When two rounds are left, a short text block rides along with the
+tool results: "Only 2 rounds left. Mark unfinished steps skipped and hand in
+your answer next." A model told about its budget finishes gracefully instead of
+being cut off mid-plan. After the limit, the person gets a plain message to ask
+something narrower.
+
+### Conversations
+
+Each answer belongs to a conversation, so you can follow up ("what if I wait
+until next month?"). Earlier questions and answers go to the model as plain
+text turns before the new question. Only the final answers are replayed, not the
+earlier tool calls, so a follow-up is a fresh run with context: the prompt tells
+the model that earlier figures may be out of date and to fetch any figure it uses
+again.
+
+### Testing it
+
+`tests/test_adviser_agent.py` drives the loop with the same fake client as the
+review tests, one scripted case per rule: data tools refused before a plan, an
+answer refused with steps still `todo`, the call budget, the two-rounds warning,
+invented figures flagged, follow-ups carrying the conversation.
+
+## Asking the adviser
+
+With API credentials set up (see below), open **Adviser** in the web app and
+ask, or pick one of the example questions. The **As of** day is the day the
+adviser treats as today. It starts at today, or at your newest transaction's day
+if your data ends before this month, so the sample statement works in December.
+
+From the terminal:
+
+```bash
+flask --app findisci ask "Can I afford a ₹12,000 phone this month?" --as-of 2026-11-22
+flask --app findisci ask "What if I wait until next month?" --follow-up 1
+```
+
+The command prints the plan with each step's status, every tool call by round,
+the answer and its reasoning. An answer is usually three to five requests to the
+API, at most 10.
+
+Over MCP, the server now also offers `what_if_spend`, `get_monthly_history` and
+an `adviser` prompt. In Claude Desktop, pick **Ask the FinDisci adviser**, type
+your question, and Claude plans in text, then calls the tools itself.
+
 ## Running the review agent
 
 The agent calls the Anthropic API, so it needs credentials. Either:
@@ -409,8 +543,11 @@ printed lines.
 
 ## Where to go next
 
-- Milestone 4 is the adviser chat: a multi-step agent that plans, calls several
-  of these same tools and explains its answer.
+- The adviser's plan is a fixed list the model writes once and updates. A next
+  step is letting it hand a step to a smaller, cheaper model (a sub-agent), or
+  letting the weekly review ask the adviser a question of its own.
+- A tool to *propose* a rule change that you confirm on the page would let the
+  adviser act on its own advice without ever writing to your money.
 - Ideas for later nudges: "at this pace you'll go over", a payday reminder to
   move money to savings. Each one is a new candidate in `nudges.py`, and the
   dedupe and cap rules come for free.

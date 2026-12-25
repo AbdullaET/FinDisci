@@ -73,6 +73,56 @@ def register_cli(app):
             click.echo("Not from your data, don't rely on: " + ", ".join(draft.unbacked_amounts))
         click.echo(f"\n{len(draft.tool_log)} tool calls. Saved; see the Weekly review page.")
 
+    @app.cli.command("ask")
+    @click.argument("question")
+    @click.option("--as-of", "as_of", default=None,
+                  help="The day to treat as today, YYYY-MM-DD. Default: today, or your newest "
+                       "transaction's day if your data ends before this month.")
+    @click.option("--follow-up", "conversation_id", type=int, default=None,
+                  help="Continue this conversation (its number is printed after each answer).")
+    @click.option("--model", default=None, help="Claude model ID. Default: $FINDISCI_MODEL or claude-opus-5-6.")
+    def ask_command(question, as_of, conversation_id, model):
+        """Ask the adviser a question about your money."""
+        from .agent.adviser import (VERDICT_LABELS, AdviserError, ask, plan_as_text,
+                                    save_answer, tool_log_lines)
+        from .models import AdviserConversation
+
+        conversation = None
+        if conversation_id is not None:
+            conversation = db.session.get(AdviserConversation, conversation_id)
+            if conversation is None:
+                raise click.ClickException(f"There is no conversation {conversation_id}.")
+        try:
+            day = date.fromisoformat(as_of) if as_of else None
+        except ValueError as exc:
+            raise click.ClickException("--as-of must be a date written YYYY-MM-DD.") from exc
+        click.echo("Thinking it through...")
+        try:
+            answer = ask(question, earlier_turns=conversation.turns if conversation else (),
+                         model=model, as_of=day)
+        except AdviserError as exc:
+            raise click.ClickException(str(exc)) from exc
+        turn = save_answer(answer, conversation)
+
+        click.echo(f"\nPlan ({answer.goal}):")
+        click.echo(plan_as_text(answer.plan))
+        click.echo("\nTool calls:")
+        for line in tool_log_lines(answer.tool_log):
+            click.echo(f"  {line}")
+        click.echo(f"\n{VERDICT_LABELS.get(answer.verdict, answer.verdict)}. {answer.answer}")
+        if answer.reasoning:
+            click.echo("\nHow I worked it out:")
+            for i, step in enumerate(answer.reasoning, 1):
+                click.echo(f"  {i}. {step}")
+        for caveat in answer.caveats:
+            click.echo(f"  Note: {caveat}")
+        if answer.unbacked_amounts:
+            click.echo("Not from your data, don't rely on: " + ", ".join(answer.unbacked_amounts))
+        if answer.follow_ups:
+            click.echo("\nYou could ask next: " + " | ".join(answer.follow_ups))
+        click.echo(f"\nSaved as conversation {turn.conversation_id}. "
+                   f"Follow up with --follow-up {turn.conversation_id}.")
+
     @app.cli.command("scheduled-run")
     @click.option("--now", "now", default=None,
                   help="Pretend it's this local time, YYYY-MM-DDTHH:MM, to try the schedule on old data.")

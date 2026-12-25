@@ -103,6 +103,58 @@ READ_TOOLS = [
     },
 ]
 
+# Two more read tools for the adviser (milestone 4). They do the arithmetic a
+# "can I afford it?" question needs, so the model never has to.
+ADVISER_DATA_TOOLS = [
+    {
+        "name": "what_if_spend",
+        "description": (
+            "Works out what spending an amount would do to the month the day falls in. For every rule "
+            "on the category: spent so far, spent after, remaining now and after, over_by_after, "
+            "status now and after, would_break, days left and the daily allowance before and after. "
+            "Also the month's money in and out so far, left_from_income before and after the spend, "
+            "what is waiting on the cooling-off list and what is left to save for goals. Use it for any "
+            "'can I afford', 'should I buy' or 'what if I spend' question instead of subtracting yourself. "
+            "Call it once per amount and category you want to test."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "amount": {"type": "string",
+                           "description": "The rupee amount, digits only with an optional decimal point, e.g. \"12000\"."},
+                "category": {"type": ["string", "null"],
+                             "description": "A category name from list_categories, or null if it fits none."},
+                "on_date": {"type": "string",
+                            "description": "The day of the spend, YYYY-MM-DD. Usually today."},
+            },
+            "required": ["amount", "category", "on_date"],
+            "additionalProperties": False,
+        },
+        "strict": True,
+    },
+    {
+        "name": "get_monthly_history",
+        "description": (
+            "Money in, money out and, for one category if given, net spending for each month up to "
+            "end_month, oldest first, with averages over the months that have data. Use it to tell "
+            "whether this month is typical, or what a category usually costs."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "end_month": {"type": "string", "description": "The last month, written YYYY-MM."},
+                "months": {"type": ["integer", "null"],
+                           "description": "How many months, 1 to 12. Null means 3."},
+                "category": {"type": ["string", "null"],
+                             "description": "A category name from list_categories, or null for none."},
+            },
+            "required": ["end_month", "months", "category"],
+            "additionalProperties": False,
+        },
+        "strict": True,
+    },
+]
+
 RULE_NOTE = {
     "type": "object",
     "properties": {
@@ -150,7 +202,12 @@ _HANDLERS = {
     "list_categories": lambda a: data.list_categories(),
     "list_goals": lambda a: data.list_goals(),
     "get_cooling_off_list": lambda a: data.cooling_off_list(),
+    "what_if_spend": lambda a: data.what_if_spend(a["amount"], a.get("category"), a["on_date"]),
+    "get_monthly_history": lambda a: data.monthly_history(
+        a["end_month"], a.get("months"), a.get("category")),
 }
+
+DATA_TOOL_NAMES = frozenset(_HANDLERS)
 
 
 def run_tool(name: str, arguments: dict) -> tuple[str, bool]:

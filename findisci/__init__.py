@@ -65,10 +65,10 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     app.jinja_env.filters["inr"] = format_inr
 
-    from .blueprints import (categories, cooling_off, dashboard, goals, importer, nudges,
+    from .blueprints import (adviser, categories, cooling_off, dashboard, goals, importer, nudges,
                              reviews, rules, transactions)
 
-    for module in (dashboard, transactions, importer, rules, reviews, nudges, cooling_off,
+    for module in (dashboard, transactions, importer, rules, reviews, adviser, nudges, cooling_off,
                    categories, goals):
         app.register_blueprint(module.bp)
 
