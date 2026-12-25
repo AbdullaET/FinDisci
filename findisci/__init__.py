@@ -35,6 +35,15 @@ def _load_secret_key(instance_path: str) -> str:
     return key
 
 
+def _localtime(value, fmt="%d %b %Y, %H:%M"):
+    """Show a naive-UTC time from the database in this computer's local time."""
+    if value is None:
+        return ""
+    from datetime import timezone
+
+    return value.replace(tzinfo=timezone.utc).astimezone().strftime(fmt)
+
+
 def create_app(test_config: dict | None = None) -> Flask:
     app = Flask(__name__, instance_relative_config=True)
     os.makedirs(app.instance_path, exist_ok=True)
@@ -56,10 +65,24 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     app.jinja_env.filters["inr"] = format_inr
 
-    from .blueprints import categories, dashboard, goals, importer, reviews, rules, transactions
+    from .blueprints import (categories, cooling_off, dashboard, goals, importer, nudges,
+                             reviews, rules, transactions)
 
-    for module in (dashboard, transactions, importer, rules, reviews, categories, goals):
+    for module in (dashboard, transactions, importer, rules, reviews, nudges, cooling_off,
+                   categories, goals):
         app.register_blueprint(module.bp)
+
+    app.jinja_env.filters["localtime"] = _localtime
+
+    @app.context_processor
+    def nudge_count():
+        from .models import Nudge
+
+        try:
+            return {"open_nudge_count": Nudge.query.filter(Nudge.dismissed_at.is_(None)).count()}
+        except Exception:  # noqa: BLE001 - e.g. before `flask setup` has made the tables
+            db.session.rollback()
+            return {"open_nudge_count": 0}
 
     from .cli import register_cli
 

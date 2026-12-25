@@ -4,11 +4,11 @@ FinDisci helps you keep the money promises you make to yourself. You import your
 bank statement, set a plain rule such as "eating out up to ₹4,000 a month", and
 see how the month is going against it.
 
-This is v2, milestone 2: **a weekly review agent and an MCP server** on top of
-milestone 1's money rules and statement import. Nudges, the cooling-off list and
-email parsing come in later milestones. FinDisci doubles as a project for
-learning to build AI agents; [docs/agents.md](docs/agents.md) explains how the
-agent pieces work.
+This is v2, milestone 3: **nudges, a cooling-off list and scheduled runs** on top
+of milestone 2's weekly review agent and MCP server and milestone 1's money rules
+and statement import. The adviser chat comes in milestone 4. FinDisci doubles as
+a project for learning to build AI agents; [docs/agents.md](docs/agents.md)
+explains how the agent pieces work.
 
 ## What it does now
 
@@ -32,6 +32,17 @@ agent pieces work.
   Anthropic API credentials; see below.
 - **MCP server** (new in milestone 2): the same read-only tools for Claude
   Desktop, Claude Code or any MCP client, so you can ask Claude about your money.
+- **Nudges** (new in milestone 3): a short note on the dashboard when a rule is
+  close to its limit or over it, when last month ended over a limit, or when
+  something on your cooling-off list has waited long enough. Each is said once,
+  the most important first, at most three a day.
+- **Cooling-off list** (new in milestone 3): put something you want to buy on
+  the list, choose how long to wait, and decide once the wait is over. Dropped
+  items show what you kept.
+- **Scheduled runs** (new in milestone 3): `flask scheduled-run`, run from cron
+  or Windows Task Scheduler, checks for nudges every hour and has the agent write
+  last week's review on Monday morning. The agent also says whether the week is
+  worth a nudge; code always nudges if a rule broke.
 
 ## Run it locally
 
@@ -76,6 +87,28 @@ server without any model, run `python scripts/try_mcp.py 2026-11`. Setup for
 Claude Desktop and Claude Code is in [docs/agents.md](docs/agents.md).
 
 Never commit an API key. Keep it in your shell or in `ant auth login`.
+
+## Scheduled runs
+
+Run every job that has work due, once:
+
+```bash
+flask --app findisci scheduled-run
+```
+
+Run it every hour from cron or Windows Task Scheduler, or keep
+`flask --app findisci scheduler` open in a terminal, which checks every 15
+minutes. Setup for both is in [docs/agents.md](docs/agents.md#running-on-a-schedule).
+The Nudges page lists what the scheduler did.
+
+To try it on the sample data, pretend it's late November:
+
+```bash
+flask --app findisci scheduled-run --now 2026-11-24T09:00
+```
+
+With an Eating out rule at ₹4,000, that gives a "close to the limit" nudge, and
+with API credentials it also writes the review of 16 to 22 November.
 
 ## Import your own statement
 
@@ -129,18 +162,22 @@ findisci/
   ingest/            statement parsing (plain Python) and import with de-duplication
   categorize.py      merchant extraction, keyword and merchant rules
   rules.py           rules engine: all money math happens here and in SQL
+  nudges.py          when FinDisci speaks up: candidates, dedupe, priority, daily cap
+  scheduler.py       scheduled jobs (nudges, weekly review), once per period, with retries
   agent/
     data.py          read-only questions for agents; the one source of their numbers
     tools.py         tool schemas the model sees, and run_tool
     review.py        the weekly review agent's tool-calling loop
   mcp_server.py      the same questions as an MCP server (python -m findisci.mcp_server)
-  blueprints/        pages: dashboard, transactions, import, rules, reviews, categories, goals
+  blueprints/        pages: dashboard, transactions, import, rules, reviews, nudges,
+                     cooling-off list, categories, goals
   templates/         Jinja + Bootstrap
-  cli.py             flask setup / import-statement / import-v1 / weekly-review
+  cli.py             flask setup / import-statement / import-v1 / weekly-review /
+                     scheduled-run / scheduler
 migrations/          Alembic migrations (Flask-Migrate)
 samples/             synthetic statement for trying it out and for tests
 scripts/try_mcp.py   talks to the MCP server over stdio, no model needed
-docs/agents.md       how tool calling and the MCP server work, and how to try them
+docs/agents.md       how tool calling, the MCP server and scheduled runs work, and how to try them
 tests/               pytest (the agent tests use a fake model, so they're offline and free)
 ```
 

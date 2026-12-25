@@ -51,6 +51,10 @@ Then call submit_review once:
 - suggestion: one concrete, small change for next week that the person can accept \
 or reject, tied to what the data shows. If there are no rules yet, suggest a first rule \
 for the category where most money went.
+- speak_up: whether this review is worth a nudge, so the person reads it soon. True \
+when something needs their attention now: a rule broke, a rule is close with days still \
+left, or spending that clearly works against their rules. False for a quiet week where \
+everything held. When in doubt, choose false: the review is still saved on its page.
 """
 
 
@@ -69,6 +73,8 @@ class ReviewDraft:
     suggestion: str
     tool_log: list = field(default_factory=list)
     unbacked_amounts: list = field(default_factory=list)
+    speak_up: bool | None = None
+    trigger: str = "page"  # "schedule" when the scheduler wrote it
 
 
 def resolve_model(model: str | None = None) -> str:
@@ -165,6 +171,7 @@ def write_weekly_review(week_start: date, client=None, model: str | None = None,
                 suggestion=submitted["suggestion"].strip(),
                 tool_log=tool_log,
                 unbacked_amounts=unbacked_amounts(review_text, tool_outputs),
+                speak_up=submitted["speak_up"],
             )
         # Every tool_use gets its tool_result, all in one user message.
         messages.append({"role": "user", "content": results})
@@ -216,6 +223,8 @@ def _check_submission(review) -> str | None:
     for key in ("summary", "suggestion"):
         if not isinstance(review.get(key), str) or not review[key].strip():
             return f"submit_review needs a non-empty {key}."
+    if not isinstance(review.get("speak_up"), bool):
+        return "submit_review needs speak_up set to true or false."
     for key in ("rules_held", "rules_slipped"):
         items = review.get(key)
         if not isinstance(items, list) or not all(
@@ -276,7 +285,7 @@ def save_review(draft: ReviewDraft):
         week_start=draft.week_start, week_end=draft.week_end, model=draft.model,
         summary=draft.summary, rules_held=draft.rules_held, rules_slipped=draft.rules_slipped,
         suggestion=draft.suggestion, unbacked_amounts=draft.unbacked_amounts,
-        tool_log=draft.tool_log,
+        tool_log=draft.tool_log, speak_up=draft.speak_up, trigger=draft.trigger,
     )
     db.session.add(review)
     db.session.commit()

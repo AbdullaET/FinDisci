@@ -1,6 +1,6 @@
 # How FinDisci's agent pieces work
 
-Milestone 2 adds two things that both read your FinDisci data:
+Milestone 2 added two things that both read your FinDisci data:
 
 1. **A weekly review agent** that calls tools to look at a week of spending and
    writes a short review with one suggestion. This is where you see **tool
@@ -11,6 +11,9 @@ Milestone 2 adds two things that both read your FinDisci data:
 
 Both sit on one module, `findisci/agent/data.py`, so they always agree on the
 numbers.
+
+Milestone 3 lets FinDisci work on its own: **scheduled runs** (Part 3) and
+**deciding when to speak up** (Part 4).
 
 ```
                        findisci/agent/data.py   (read-only questions, all the numbers)
@@ -42,8 +45,8 @@ things enforce that:
   that didn't is shown in red on the review card. This is a cheap, honest check:
   it can't prove a sentence is true, but it catches invented totals.
 
-Nothing in the agent layer writes to transactions, rules or goals. The only row
-it saves is the review itself. Accepting a suggestion records your decision; you
+Nothing in the agent layer writes to transactions, rules or goals. The only rows
+it saves are the review itself and, when scheduled, a nudge saying it's ready. Accepting a suggestion records your decision; you
 change the rule yourself on the Money rules page.
 
 ## Part 1: tool calling, step by step
@@ -228,6 +231,126 @@ The server reads the same database as the web app (`instance/findisci.db`).
 Your figures go to Anthropic when Claude reads them through these tools, the
 same as when the review agent runs.
 
+## Part 3: running an agent on a schedule
+
+An agent you start by hand has you watching. A scheduled one runs at 3 a.m. with
+nobody there, so it needs a few habits that a button doesn't. They're all in
+`findisci/scheduler.py`.
+
+### Ask "what's due?", not "what time is it?"
+
+`flask scheduled-run` doesn't check whether it's exactly Monday 08:00. Each job
+works out which period it owes work for:
+
+```python
+def review_week_for(now):
+    # last Monday-to-Sunday week, once Monday 08:00 has passed;
+    # before that, the week before it
+```
+
+So it doesn't matter whether you run it every 15 minutes, every hour, or once
+when your laptop wakes up on Monday afternoon: the review still gets written
+once, as soon as it can be. After a few weeks off, only the latest week is
+reviewed, not every week you missed.
+
+### Do each period's work exactly once
+
+Every run is recorded in the `job_runs` table under a period key, such as
+`2026-W47` for the review of 16 to 22 November or `2026-11-24T09` for an hour's
+nudge check. The table has a unique constraint on `(job, period_key)`:
+
+```python
+def claim(job, period_key, now):
+    db.session.add(JobRun(job=job, period_key=period_key, status="running", ...))
+    try:
+        db.session.commit()      # we got it: do the work
+        return run
+    except IntegrityError:        # someone already has a row for this period
+        ...                       # done, still running, or failed and retryable?
+```
+
+The database decides who does the work, so running the scheduler from cron and a
+terminal at the same time can't produce two reviews.
+
+### Fail safely
+
+- A failed run is retried after an hour, at most three times. A wrong API key
+  can't run up a bill all night.
+- A run that is still marked `running` after an hour crashed, and may be taken
+  over.
+- If a job can't run *yet* (no transactions for the week, no API credentials),
+  it says why and records nothing, so it runs as soon as it can.
+- One job failing doesn't stop the others, and every outcome is printed and
+  shown on the Nudges page.
+
+### Test with a pretend clock
+
+Every job takes `now`. The tests pass fixed times, and so can you:
+
+```bash
+flask --app findisci scheduled-run --now 2026-11-24T09:00
+```
+
+`tests/test_scheduler.py` walks through the cases: due and not yet due, done
+once, retried, given up on.
+
+## Part 4: deciding when to speak up
+
+A scheduled agent can talk whenever it likes, which is exactly the problem: an
+assistant that talks too much gets ignored. `findisci/nudges.py` splits the
+decision in two.
+
+**Is it worth saying at all?** Plain checks on exact figures from the rules
+engine:
+
+| Situation | Nudge? | Why |
+|---|---|---|
+| A rule is close (80%+) or over this month | Yes | You can still act on it |
+| A rule ended last month over its limit | Yes, if the rule existed then | News; a rule you made today says nothing about November |
+| A rule ended last month close but under | No | It held |
+| Something on the cooling-off list has waited long enough | Yes | You asked to be reminded |
+| A scheduled weekly review is ready | Only if it matters (below) | A quiet week can wait on its page |
+
+**Is now the time?**
+
+- **Never twice.** Each nudge has a `dedupe_key`, such as
+  `rule:3:2026-11:broken`, which is unique in the database.
+- **Most important first.** Over the limit, then close, then the cooling-off
+  list, then a review.
+- **At most three a day.** The rest wait for the next run, and are checked
+  again, so one that stopped being true (you dropped the item) is never said.
+- **Newer news replaces older.** Going over the limit dismisses the "close"
+  nudge for the same month.
+
+None of this uses a model. Thresholds, dedupe keys and caps are cheap,
+predictable and testable, so they belong in code, and the nudge text uses only
+figures from the rules engine.
+
+### Where the model's judgement comes in
+
+The weekly review now has one more field, `speak_up`:
+
+```python
+"speak_up": {"type": "boolean",
+             "description": "True if something this week needs the person's attention now ..."}
+```
+
+The model has read the whole week, so it's a good judge of whether the week is
+worth interrupting you for. But it doesn't get the last word. In
+`job_weekly_review`:
+
+```python
+broke = rule_broke_in_week(monday, sunday)   # rules engine, not the model
+if draft.speak_up or broke:
+    nudges.speak_up([Candidate(kind="weekly_review", ...)], now)
+```
+
+**The model proposes, code decides.** If the model thinks a quiet week is worth
+a nudge, fine. If it misses a broken rule, the code nudges anyway. And the nudge
+itself goes through the same dedupe and daily cap as every other. The nudge text
+is fixed wording, never the model's: the review page is where its words live,
+next to the check for invented figures.
+
 ## Running the review agent
 
 The agent calls the Anthropic API, so it needs credentials. Either:
@@ -252,9 +375,42 @@ Anthropic organization to have 30-day data retention; with zero data retention,
 use `claude-opus-5-5`.
 Each review is a few requests to the API, at most 12.
 
+## Running on a schedule
+
+Each run of `flask --app findisci scheduled-run` does whatever is due and exits,
+so any scheduler can call it. Once an hour is plenty. The weekly review needs
+API credentials that the scheduled task can see: `ant auth login` for your
+user, or `ANTHROPIC_API_KEY` set as a user environment variable. Without them
+the review job waits and the nudge checks still run.
+
+**Windows Task Scheduler**, from a Command Prompt, with your own path:
+
+```bat
+schtasks /Create /SC HOURLY /TN "FinDisci scheduled run" /TR "cmd /c cd /d C:\path\to\FinDisci && venv\Scripts\flask.exe --app findisci scheduled-run >> instance\scheduler.log 2>&1"
+```
+
+Remove it with `schtasks /Delete /TN "FinDisci scheduled run"`.
+
+**cron** on Linux or macOS (`crontab -e`), at five past every hour:
+
+```
+5 * * * * cd /full/path/to/FinDisci && venv/bin/flask --app findisci scheduled-run >> instance/scheduler.log 2>&1
+```
+
+**Or keep a terminal open** while you work:
+
+```bash
+flask --app findisci scheduler --every 15
+```
+
+The Monday review hour is 08:00 local time; set `FINDISCI_REVIEW_HOUR` to change
+it. The Nudges page shows recent runs, and `instance/scheduler.log` keeps the
+printed lines.
+
 ## Where to go next
 
-- Milestone 3 runs the review on a schedule and adds nudges, which raises the
-  question of when an agent should speak up at all.
 - Milestone 4 is the adviser chat: a multi-step agent that plans, calls several
   of these same tools and explains its answer.
+- Ideas for later nudges: "at this pace you'll go over", a payday reminder to
+  move money to savings. Each one is a new candidate in `nudges.py`, and the
+  dedupe and cap rules come for free.

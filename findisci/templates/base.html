@@ -22,12 +22,14 @@
             ('importer.index', 'bi-upload', 'Import statement'),
             ('rules.index', 'bi-shield-check', 'Money rules'),
             ('reviews.index', 'bi-journal-check', 'Weekly review'),
+            ('nudges.index', 'bi-bell', 'Nudges'),
+            ('cooling_off.index', 'bi-hourglass-split', 'Cooling-off list'),
             ('categories.index', 'bi-tags', 'Categories'),
             ('goals.index', 'bi-piggy-bank', 'Goals'),
         ] %}
         <ul class="list-unstyled components">
             {% for endpoint, icon, label in nav %}
-            <li><a href="{{ url_for(endpoint) }}" class="{{ 'active' if request.endpoint and request.endpoint.split('.')[0] == endpoint.split('.')[0] }}"><i class="bi {{ icon }}"></i> {{ label }}</a></li>
+            <li><a href="{{ url_for(endpoint) }}" class="{{ 'active' if request.endpoint and request.endpoint.split('.')[0] == endpoint.split('.')[0] }}"><i class="bi {{ icon }}"></i> {{ label }}{% if endpoint == 'nudges.index' and open_nudge_count %} <span class="badge rounded-pill bg-primary ms-2 nudge-count">{{ open_nudge_count }}</span>{% endif %}</a></li>
             {% endfor %}
         </ul>
     </nav>

@@ -171,3 +171,107 @@ class WeeklyReview(db.Model):
     suggestion_status = db.Column(db.String(16), nullable=False, default=REVIEW_PENDING)
     unbacked_amounts = db.Column(db.JSON, nullable=False, default=list)
     tool_log = db.Column(db.JSON, nullable=False, default=list)
+    # The model's own view on whether this week needs your attention (milestone 3).
+    # None for reviews written before the field existed.
+    speak_up = db.Column(db.Boolean, nullable=True)
+    # "page" when you asked for it, "schedule" when the scheduler wrote it.
+    trigger = db.Column(db.String(16), nullable=False, default="page")
+
+
+def utc_naive(value: datetime | None = None) -> datetime:
+    """A moment as naive UTC, the form SQLite stores and hands back.
+
+    Naive input is taken as local time, so ``--now 2026-11-24T09:00`` means
+    9 in the morning where you are.
+    """
+    if value is None:
+        return datetime.now(timezone.utc).replace(tzinfo=None)
+    return value.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+PURCHASE_WAITING = "waiting"
+PURCHASE_BOUGHT = "bought"
+PURCHASE_DROPPED = "dropped"
+
+
+class PlannedPurchase(db.Model):
+    """Something you want to buy, waiting out its cooling-off period first.
+
+    Times are naive UTC (see ``utc_naive``). FinDisci never buys anything; it
+    only tells you when the wait is over and records what you decided.
+    """
+
+    __tablename__ = "planned_purchases"
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(128), nullable=False)
+    amount_paise = db.Column(db.Integer, nullable=False)
+    category_id = db.Column(db.Integer, db.ForeignKey("categories.id"), nullable=True)
+    note = db.Column(db.String(255), nullable=True)
+    added_at = db.Column(db.DateTime, nullable=False)
+    wait_hours = db.Column(db.Integer, nullable=False)
+    ready_at = db.Column(db.DateTime, nullable=False, index=True)
+    status = db.Column(db.String(16), nullable=False, default=PURCHASE_WAITING)
+    decided_at = db.Column(db.DateTime, nullable=True)
+
+    category = db.relationship("Category")
+
+    __table_args__ = (
+        db.CheckConstraint("amount_paise > 0", name="ck_planned_purchases_amount_positive"),
+        db.CheckConstraint("wait_hours > 0", name="ck_planned_purchases_wait_positive"),
+    )
+
+    @property
+    def amount(self):
+        return from_paise(self.amount_paise)
+
+    def is_ready(self, now: datetime | None = None) -> bool:
+        return self.status == PURCHASE_WAITING and utc_naive(now) >= self.ready_at
+
+
+class Nudge(db.Model):
+    """A short message FinDisci decided was worth your attention.
+
+    ``dedupe_key`` is unique, so the same thing is never said twice: for example
+    ``rule:3:2026-11:broken`` for rule 3 going over its limit in November.
+    """
+
+    __tablename__ = "nudges"
+
+    id = db.Column(db.Integer, primary_key=True)
+    created_at = db.Column(db.DateTime, nullable=False, index=True)  # naive UTC
+    kind = db.Column(db.String(32), nullable=False)
+    priority = db.Column(db.Integer, nullable=False)  # lower speaks first
+    dedupe_key = db.Column(db.String(128), unique=True, nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    # Where the nudge's link goes: a Flask endpoint and its arguments.
+    endpoint = db.Column(db.String(64), nullable=False)
+    endpoint_args = db.Column(db.JSON, nullable=False, default=dict)
+    dismissed_at = db.Column(db.DateTime, nullable=True)
+
+
+JOB_RUNNING = "running"
+JOB_OK = "ok"
+JOB_FAILED = "failed"
+
+
+class JobRun(db.Model):
+    """One scheduled job for one period, such as the weekly review for 2026-W47.
+
+    ``(job, period_key)`` is unique. That one constraint makes jobs safe to run
+    from cron, a loop and a button at the same time: whoever inserts the row
+    first does the work, everyone else sees it is taken.
+    """
+
+    __tablename__ = "job_runs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    job = db.Column(db.String(32), nullable=False)
+    period_key = db.Column(db.String(32), nullable=False)
+    status = db.Column(db.String(16), nullable=False)
+    attempts = db.Column(db.Integer, nullable=False, default=1)
+    started_at = db.Column(db.DateTime, nullable=False)  # naive UTC, latest attempt
+    finished_at = db.Column(db.DateTime, nullable=True)
+    detail = db.Column(db.Text, nullable=True)
+
+    __table_args__ = (db.UniqueConstraint("job", "period_key", name="uq_job_runs_job_period"),)

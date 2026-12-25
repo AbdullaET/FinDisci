@@ -10,6 +10,7 @@ from ..categorize import Categorizer, extract_merchant, set_category
 from ..extensions import db
 from ..models import CREDIT, DEBIT, SOURCE_MANUAL, Category, Transaction
 from ..money import parse_rupees, to_paise
+from ..nudges import check as check_nudges
 from ..periods import available_months, selected_month
 from ..rules import month_bounds
 
@@ -90,6 +91,7 @@ def add():
     ))
     db.session.commit()
     flash("Transaction added.", "success")
+    check_nudges()
     return _back(txn_date.strftime("%Y-%m"))
 
 

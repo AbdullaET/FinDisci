@@ -3,6 +3,7 @@
 {% block heading %}{{ month.strftime('%B %Y') }}{% endblock %}
 {% block header_right %}{% include "_month_picker.html" %}{% endblock %}
 {% block content %}
+{% include "_nudge_list.html" %}
 {% if not has_transactions %}
 <div class="dash-card text-center py-5">
     <i class="bi bi-upload fs-1 mb-3 d-block opacity-50"></i>

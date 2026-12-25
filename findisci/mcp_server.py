@@ -33,7 +33,7 @@ INSTRUCTIONS = (
 def build_server(app) -> MCPServer:
     """Make an MCP server whose tools read from ``app``'s database."""
     server = MCPServer(name="findisci", title="FinDisci", instructions=INSTRUCTIONS,
-                       version="2.0.0-m2")
+                       version="2.0.0-m3")
 
     def run(fn, *args):
         # Each call gets its own app context, so it uses the app's database
@@ -68,6 +68,11 @@ def build_server(app) -> MCPServer:
         return run(data.list_categories)
 
     @server.tool(annotations=READ_ONLY)
+    def get_cooling_off_list() -> dict:
+        """Planned purchases waiting out their cooling-off period: name, amount, category, when added and whether the wait is over."""
+        return run(data.cooling_off_list)
+
+    @server.tool(annotations=READ_ONLY)
     def list_goals() -> dict:
         """Savings goals with target, saved so far and left to save."""
         return run(data.list_goals)
@@ -77,7 +82,7 @@ def build_server(app) -> MCPServer:
         """Ask the assistant for a FinDisci weekly review of the week starting week_start (a Monday, YYYY-MM-DD)."""
         start, end = data.week_bounds(data._parse_date(week_start, "week_start"))
         return (f"{SYSTEM_PROMPT}\nWrite my weekly review for {start} (Monday) to {end} (Sunday). "
-                "Instead of calling submit_review, reply with the review as text.")
+                "Instead of calling submit_review, reply with the review as text, and leave out speak_up.")
 
     return server
 

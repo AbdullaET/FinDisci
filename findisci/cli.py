@@ -38,6 +38,10 @@ def register_cli(app):
             f"Imported {result.added} transactions "
             f"({result.duplicates} already there, {result.skipped_lines} lines skipped)."
         )
+        from .nudges import check as check_nudges
+
+        for nudge in check_nudges().created:
+            click.echo(f"Nudge: {nudge.message}")
 
     @app.cli.command("weekly-review")
     @click.option("--week", "week", default=None,
@@ -68,6 +72,40 @@ def register_cli(app):
         if draft.unbacked_amounts:
             click.echo("Not from your data, don't rely on: " + ", ".join(draft.unbacked_amounts))
         click.echo(f"\n{len(draft.tool_log)} tool calls. Saved; see the Weekly review page.")
+
+    @app.cli.command("scheduled-run")
+    @click.option("--now", "now", default=None,
+                  help="Pretend it's this local time, YYYY-MM-DDTHH:MM, to try the schedule on old data.")
+    @click.option("--job", "only", multiple=True, type=click.Choice(["nudges", "weekly_review"]),
+                  help="Run only this job. Repeat for more. Default: every job.")
+    def scheduled_run_command(now, only):
+        """Run every scheduled job that has work due, once. Point cron or Task Scheduler at this."""
+        from datetime import datetime
+
+        from .scheduler import FAILED, run_due_jobs
+
+        try:
+            moment = datetime.fromisoformat(now) if now else None
+        except ValueError as exc:
+            raise click.ClickException("--now must look like 2026-11-24T09:00.") from exc
+        results = run_due_jobs(now=moment, only=list(only) or None)
+        for result in results:
+            click.echo(result.line())
+        if any(r.outcome == FAILED for r in results):
+            raise SystemExit(1)
+
+    @app.cli.command("scheduler")
+    @click.option("--every", "every", default=15.0, show_default=True, type=click.FloatRange(min=1),
+                  help="Minutes between checks.")
+    def scheduler_command(every):
+        """Keep running scheduled jobs every few minutes until you press Ctrl+C."""
+        from .scheduler import run_forever
+
+        click.echo(f"FinDisci scheduler: checking every {every:g} minutes. Ctrl+C to stop.")
+        try:
+            run_forever(every, echo=click.echo)
+        except KeyboardInterrupt:
+            click.echo("Stopped.")
 
     @app.cli.command("import-v1")
     @click.argument("path", type=click.Path(exists=True, dir_okay=False))
