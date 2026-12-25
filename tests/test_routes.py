@@ -17,7 +17,7 @@ def test_empty_dashboard_points_to_import(client):
 def test_every_page_loads(client, sample_text):
     _upload(client, sample_text)
     for url in ["/", "/transactions/", "/import/", "/rules/", "/categories/", "/goals/",
-                "/transactions/export", "/?month=2026-11", "/transactions/?month=bad"]:
+                "/transactions/export", "/?month=2026-11", "/transactions/?month=bad", "/reviews/"]:
         assert client.get(url).status_code == 200, url
 
 

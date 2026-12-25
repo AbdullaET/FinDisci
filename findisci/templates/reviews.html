@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Weekly review{% endblock %}
+{% block heading %}Weekly review{% endblock %}
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="dash-card">
+            <h6 class="fw-bold mb-3">Write a review</h6>
+            <p class="small text-muted-custom">An AI agent reads your rules and spending for one Monday-to-Sunday week, using read-only tools, and writes a short review with one suggestion. It can't change your data. It needs Anthropic API credentials (see docs/agents.md) and takes up to a minute.</p>
+            <form method="POST" action="{{ url_for('reviews.write') }}">
+                <div class="mb-3"><label class="form-label small text-muted-custom">Any day in the week</label>
+                    <input type="date" name="week" class="form-control" value="{{ default_week.isoformat() }}" required></div>
+                <button class="btn-primary-custom w-100">Write the review</button>
+            </form>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        {% for r in reviews %}
+        <div class="dash-card review-card" data-review-id="{{ r.id }}">
+            <div class="d-flex justify-content-between align-items-baseline mb-2">
+                <h6 class="fw-bold mb-0">{{ r.week_start.strftime('%d %b') }} to {{ r.week_end.strftime('%d %b %Y') }}</h6>
+                <span class="small text-muted-custom">written {{ r.created_at.strftime('%d %b %Y') }}</span>
+            </div>
+            <p>{{ r.summary }}</p>
+            {% if r.rules_held %}
+            <p class="small fw-bold mb-1 text-success">Held</p>
+            <ul class="small">{% for item in r.rules_held %}<li><strong>{{ item.rule }}:</strong> {{ item.note }}</li>{% endfor %}</ul>
+            {% endif %}
+            {% if r.rules_slipped %}
+            <p class="small fw-bold mb-1 text-warning">Slipped</p>
+            <ul class="small">{% for item in r.rules_slipped %}<li><strong>{{ item.rule }}:</strong> {{ item.note }}</li>{% endfor %}</ul>
+            {% endif %}
+            <div class="p-3 mb-2" style="border: 1px solid var(--border-color); border-radius: 12px;">
+                <p class="small fw-bold mb-1">Suggestion for next week</p>
+                <p class="mb-2">{{ r.suggestion }}</p>
+                {% if r.suggestion_status == 'pending' %}
+                <form method="POST" action="{{ url_for('reviews.decide', review_id=r.id) }}" class="d-flex gap-2">
+                    <button name="decision" value="accepted" class="btn btn-sm btn-outline-success">Accept</button>
+                    <button name="decision" value="rejected" class="btn btn-sm btn-outline-secondary">Reject</button>
+                </form>
+                {% else %}
+                <form method="POST" action="{{ url_for('reviews.decide', review_id=r.id) }}" class="small text-muted-custom">
+                    You {{ r.suggestion_status }} this.
+                    <button name="decision" value="pending" class="btn btn-link btn-sm p-0 align-baseline">Undo</button>
+                </form>
+                {% endif %}
+            </div>
+            {% if r.unbacked_amounts %}
+            <p class="small text-danger mb-2"><i class="bi bi-exclamation-triangle"></i> These figures didn't come from your data, so don't rely on them: {{ r.unbacked_amounts | join(', ') }}</p>
+            {% endif %}
+            <details class="small text-muted-custom">
+                <summary>How this review was made ({{ r.model }}, {{ tool_lines[r.id] | length }} tool calls)</summary>
+                <ol class="mt-2 mb-0">{% for line in tool_lines[r.id] %}<li><code>{{ line }}</code></li>{% endfor %}</ol>
+            </details>
+        </div>
+        {% else %}
+        <div class="dash-card"><p class="text-muted-custom mb-0">No reviews yet. Pick a week and write the first one.</p></div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

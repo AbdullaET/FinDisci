@@ -56,9 +56,9 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     app.jinja_env.filters["inr"] = format_inr
 
-    from .blueprints import categories, dashboard, goals, importer, rules, transactions
+    from .blueprints import categories, dashboard, goals, importer, reviews, rules, transactions
 
-    for module in (dashboard, transactions, importer, rules, categories, goals):
+    for module in (dashboard, transactions, importer, rules, reviews, categories, goals):
         app.register_blueprint(module.bp)
 
     from .cli import register_cli

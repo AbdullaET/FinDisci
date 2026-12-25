@@ -39,6 +39,36 @@ def register_cli(app):
             f"({result.duplicates} already there, {result.skipped_lines} lines skipped)."
         )
 
+    @app.cli.command("weekly-review")
+    @click.option("--week", "week", default=None,
+                  help="Any day in the week to review, YYYY-MM-DD. Default: the last full week with data.")
+    @click.option("--model", default=None, help="Claude model ID. Default: $FINDISCI_MODEL or claude-opus-5-6.")
+    def weekly_review_command(week, model):
+        """Have the agent write a review of one Monday-to-Sunday week."""
+        from .agent.data import default_review_week, week_bounds
+        from .agent.review import ReviewError, save_review, write_weekly_review
+
+        try:
+            day = date.fromisoformat(week) if week else default_review_week()
+        except ValueError as exc:
+            raise click.ClickException("--week must be a date written YYYY-MM-DD.") from exc
+        monday, sunday = week_bounds(day)
+        click.echo(f"Reviewing {monday} to {sunday}...")
+        try:
+            draft = write_weekly_review(monday, model=model)
+        except ReviewError as exc:
+            raise click.ClickException(str(exc)) from exc
+        save_review(draft)
+        click.echo("")
+        click.echo(draft.summary)
+        for label, items in (("Held", draft.rules_held), ("Slipped", draft.rules_slipped)):
+            for item in items:
+                click.echo(f"  {label}: {item['rule']}: {item['note']}")
+        click.echo(f"\nSuggestion: {draft.suggestion}")
+        if draft.unbacked_amounts:
+            click.echo("Not from your data, don't rely on: " + ", ".join(draft.unbacked_amounts))
+        click.echo(f"\n{len(draft.tool_log)} tool calls. Saved; see the Weekly review page.")
+
     @app.cli.command("import-v1")
     @click.argument("path", type=click.Path(exists=True, dir_okay=False))
     def import_v1_command(path):
