@@ -7,7 +7,7 @@
         <div class="dash-card">
             <h2 class="card-title">Add something you want to buy</h2>
             <p class="card-note">It waits here before you buy it, and FinDisci nudges you when the wait is over. A good habit: wait two days before any non-essential buy over ₹5,000.</p>
-            <form method="POST" action="{{ url_for('cooling_off.add') }}">
+            <form method="POST" action="{{ url_for('cooling_off.add') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="form-field"><label class="form-label" for="co-name">What</label>
                     <input type="text" id="co-name" name="name" class="form-control" placeholder="Noise-cancelling headphones" maxlength="128" required></div>
                 <div class="form-field"><label class="form-label" for="co-amount">Price (₹)</label>
@@ -41,7 +41,7 @@
                     </div>
                     {% if p.note %}<div class="purchase-note">“{{ p.note }}”</div>{% endif %}
                 </div>
-                <form method="POST" action="{{ url_for('cooling_off.decide', item_id=p.id) }}" class="purchase-actions">
+                <form method="POST" action="{{ url_for('cooling_off.decide', item_id=p.id) }}" class="purchase-actions"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     {% if ready %}
                     <button name="decision" value="bought" class="btn btn-sm btn-quiet">I bought it</button>
                     <button name="decision" value="dropped" class="btn btn-sm btn-quiet">Drop it</button>
@@ -64,7 +64,7 @@
                     <td>{{ p.name }}</td><td class="text-end">{{ p.amount | inr }}</td>
                     <td><span class="status-pill {{ 'pill-success' if p.status == 'dropped' else 'pill-neutral' }}">{{ 'Dropped' if p.status == 'dropped' else 'Bought' }}</span></td>
                     <td class="text-muted-custom">{{ p.decided_at | localtime('%d %b') }}</td>
-                    <td class="text-end"><form method="POST" action="{{ url_for('cooling_off.decide', item_id=p.id) }}"><button name="decision" value="waiting" class="btn btn-text">Undo</button></form></td>
+                    <td class="text-end"><form method="POST" action="{{ url_for('cooling_off.decide', item_id=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button name="decision" value="waiting" class="btn btn-text">Undo</button></form></td>
                 </tr>
                 {% endfor %}
             </table>

@@ -9,13 +9,43 @@ from findisci.seed import seed_defaults
 SAMPLE = Path(__file__).resolve().parent.parent / "samples" / "sample_statement.csv"
 
 
-@pytest.fixture
-def app(tmp_path):
-    app = create_app({
+# Test-only passwords, never used outside the test database.
+PASSWORDS = {"admin": "admin-pass-123", "editor": "editor-pass-123", "viewer": "viewer-pass-123"}
+
+
+def make_app(tmp_path, **config):
+    return create_app({
         "TESTING": True,
         "SECRET_KEY": "test",
         "SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp_path / 'test.db'}",
+        # Most tests aren't about CSRF; tests/test_auth.py switches it on.
+        "WTF_CSRF_ENABLED": False,
+        "PASSWORD_HASH_METHOD": "scrypt:1024:8:1",  # cheap, so the suite stays quick
+        **config,
     })
+
+
+def _fresh_g_per_request(app):
+    """Give each test request an empty ``g``, as a real server does.
+
+    The fixtures keep one app context open for the whole test, and Flask reuses
+    it for requests, so without this ``g`` (where Flask-Login keeps the signed-in
+    user and Flask-WTF the CSRF token) would carry over from one request, or
+    one browser, to the next.
+    """
+    from flask import g
+
+    def clear():
+        for name in list(g):
+            g.pop(name)
+
+    app.before_request_funcs.setdefault(None, []).insert(0, clear)
+
+
+@pytest.fixture
+def app(tmp_path):
+    app = make_app(tmp_path)
+    _fresh_g_per_request(app)
     with app.app_context():
         db.create_all()
         seed_defaults()
@@ -25,8 +55,40 @@ def app(tmp_path):
 
 
 @pytest.fixture
-def client(app):
+def users(app):
+    """One user for each role, named after it."""
+    from findisci.auth import create_user
+
+    return {role: create_user(role, password, role) for role, password in PASSWORDS.items()}
+
+
+def sign_in(client, username, password=None):
+    response = client.post("/login", data={"username": username,
+                                           "password": password or PASSWORDS[username]})
+    assert response.status_code == 302, response.get_data(as_text=True)
+    return client
+
+
+@pytest.fixture
+def anon_client(app):
+    """A browser that hasn't signed in."""
     return app.test_client()
+
+
+@pytest.fixture
+def client(app, users):
+    """A browser signed in as an admin, which can reach every page."""
+    return sign_in(app.test_client(), "admin")
+
+
+@pytest.fixture
+def viewer_client(app, users):
+    return sign_in(app.test_client(), "viewer")
+
+
+@pytest.fixture
+def editor_client(app, users):
+    return sign_in(app.test_client(), "editor")
 
 
 @pytest.fixture

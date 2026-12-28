@@ -2,7 +2,7 @@
 {% block title %}Adviser{% endblock %}
 {% block heading %}Adviser{% endblock %}
 {% macro ask_form(conversation=None, placeholder="Can I afford a ₹12,000 phone this month?") %}
-<form method="POST" action="{{ url_for('adviser.ask_question') }}" class="adviser-ask">
+<form method="POST" action="{{ url_for('adviser.ask_question') }}" class="adviser-ask"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% if conversation %}<input type="hidden" name="conversation_id" value="{{ conversation.id }}">{% endif %}
     <label class="visually-hidden" for="ask-{{ conversation.id if conversation else 'new' }}">Your question</label>
     <textarea id="ask-{{ conversation.id if conversation else 'new' }}" name="question" class="form-control mb-3" rows="2" maxlength="2000" required placeholder="{{ placeholder }}"></textarea>
@@ -63,7 +63,7 @@
             {% if loop.last and t.follow_ups %}
             <div class="d-flex flex-wrap gap-2 mt-3">
                 {% for f in t.follow_ups %}
-                <form method="POST" action="{{ url_for('adviser.ask_question') }}">
+                <form method="POST" action="{{ url_for('adviser.ask_question') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="conversation_id" value="{{ selected.id }}">
                     <input type="hidden" name="as_of" value="{{ t.as_of.isoformat() }}">
                     <button name="question" value="{{ f }}" class="btn btn-sm btn-quiet">{{ f }}</button>
@@ -75,7 +75,7 @@
         {% endfor %}
         <div class="dash-card">
             {{ ask_form(selected, "Ask a follow-up, for example: what if I wait until next month?") }}
-            <form method="POST" action="{{ url_for('adviser.delete', conversation_id=selected.id) }}" class="mt-3 text-end">
+            <form method="POST" action="{{ url_for('adviser.delete', conversation_id=selected.id) }}" class="mt-3 text-end"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button class="btn btn-text muted" onclick="return confirm('Delete this conversation?')">Delete this conversation</button>
             </form>
         </div>
@@ -85,7 +85,7 @@
             <p class="card-note">The adviser answers from your imported transactions, money rules, cooling-off list and goals. Some questions to start with:</p>
             <div class="d-flex flex-column gap-2">
                 {% for e in examples %}
-                <form method="POST" action="{{ url_for('adviser.ask_question') }}">
+                <form method="POST" action="{{ url_for('adviser.ask_question') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="as_of" value="{{ default_as_of.isoformat() }}">
                     <button name="question" value="{{ e }}" class="btn btn-quiet example-question"><i class="bi bi-chat-left-text me-2 text-muted-custom" aria-hidden="true"></i>{{ e }}</button>
                 </form>

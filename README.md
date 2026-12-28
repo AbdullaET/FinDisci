@@ -60,8 +60,17 @@ pip install -r requirements.txt
 ./run.sh                            # or: flask --app findisci setup && flask --app findisci run --port 5001
 ```
 
-Open http://127.0.0.1:5001. `flask setup` creates the database in `instance/`
-(or upgrades it) and adds the default categories; it is safe to run every time.
+`flask setup` creates the database in `instance/` (or upgrades it) and adds the
+default categories; it is safe to run every time.
+
+Before the first sign-in, make your account in the same terminal. It asks for a
+password (at least 10 characters) without showing it:
+
+```bash
+flask --app findisci create-user yourname
+```
+
+Then open http://127.0.0.1:5001 and sign in.
 
 To try it without your own data, import the synthetic sample:
 
@@ -71,6 +80,42 @@ flask --app findisci import-statement samples/sample_statement.csv
 
 Then open the dashboard, add a rule for Eating out with a ₹4,000 limit, and pick
 November 2026.
+
+## Signing in and who can do what
+
+Every page, form and the CSV export need a signed-in user; only the sign-in page
+is open. Everyone who signs in sees the same money data, and their **role**
+decides what they can do:
+
+| Role | Can do |
+|---|---|
+| admin | everything, plus the **Users** page: add people, change roles, switch accounts off, set a new password |
+| editor | read and change money data, import statements, run the review and adviser |
+| viewer | read everything, change nothing (they can still change their own password) |
+
+- Passwords are stored as salted scrypt hashes, never as text. Five wrong
+  passwords in a row lock that account for 15 minutes.
+- Changing a password, a role or switching an account off signs that person out
+  on every device.
+- "Keep me signed in" lasts 14 days; otherwise the sign-in ends when the browser
+  closes.
+- Every form carries a CSRF token, so another website can't submit FinDisci
+  forms in your name.
+- If you serve FinDisci over HTTPS, set `FINDISCI_SECURE_COOKIES=1` so the
+  sign-in cookie is only sent over HTTPS.
+
+From the command line:
+
+```bash
+flask --app findisci create-user priya --role viewer   # add someone
+flask --app findisci set-password yourname             # forgotten password; also unlocks
+flask --app findisci list-users
+```
+
+The command line, scheduled runs and the MCP server don't sign in. They read
+the database file directly, so anyone who can run them on your computer can
+already read your data. Keep the `instance/` folder (database and secret key)
+private.
 
 ## Weekly review, adviser and the MCP server
 
@@ -168,6 +213,7 @@ GitHub Actions runs the same tests on every push and pull request.
 ```
 findisci/
   __init__.py        app factory (create_app)
+  auth.py            sign-in, password hashing, CSRF, and the one place access is decided
   models.py          SQLAlchemy models; money is stored as whole paise
   money.py           paise <-> Decimal, ₹ formatting with Indian grouping
   ingest/            statement parsing (plain Python) and import with de-duplication
@@ -182,13 +228,13 @@ findisci/
     review.py        the weekly review agent's tool-calling loop
     adviser.py       the adviser: plan, act with several tools, explain
   mcp_server.py      the same questions as an MCP server (python -m findisci.mcp_server)
-  blueprints/        pages: dashboard, transactions, import, rules, reviews, adviser, nudges,
-                     cooling-off list, categories, goals
+  blueprints/        pages: sign-in and account, dashboard, transactions, import, rules,
+                     reviews, adviser, nudges, cooling-off list, categories, goals, users
   templates/         Jinja + Bootstrap
   static/app.css     design tokens (light and dark) and every style; no colours in templates
   static/vendor/     Bootstrap, Bootstrap Icons and Inter, served locally so the app works offline
-  cli.py             flask setup / import-statement / import-v1 / weekly-review / ask /
-                     scheduled-run / scheduler
+  cli.py             flask setup / create-user / set-password / list-users / import-statement /
+                     import-v1 / weekly-review / ask / scheduled-run / scheduler
 migrations/          Alembic migrations (Flask-Migrate)
 samples/             synthetic statement for trying it out and for tests
 scripts/try_mcp.py   talks to the MCP server over stdio, no model needed

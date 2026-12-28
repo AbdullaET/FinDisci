@@ -23,6 +23,58 @@ def register_cli(app):
         upgrade()
         added = seed_defaults()
         click.echo(f"Database ready. Added {added} default categories and keywords.")
+        from .models import User
+
+        if User.query.first() is None:
+            click.echo("No one can sign in yet. Make the first account with:\n"
+                       "  flask --app findisci create-user yourname")
+
+    @app.cli.command("create-user")
+    @click.argument("username")
+    @click.option("--role", type=click.Choice(["admin", "editor", "viewer"]), default="admin",
+                  show_default=True, help="What the user can do.")
+    @click.password_option("--password", prompt="Password (at least 10 characters)",
+                           help="Leave out to be asked; it is never echoed.")
+    def create_user_command(username, role, password):
+        """Add someone who can sign in to the web app. The first one is usually an admin."""
+        from .auth import AuthError, create_user
+
+        try:
+            user = create_user(username, password, role)
+        except AuthError as exc:
+            raise click.ClickException(str(exc)) from exc
+        click.echo(f"Added {user.username} ({user.role}). They can sign in now.")
+
+    @app.cli.command("set-password")
+    @click.argument("username")
+    @click.password_option("--password", prompt="New password (at least 10 characters)",
+                           help="Leave out to be asked; it is never echoed.")
+    def set_password_command(username, password):
+        """Set a new password, for example if you've forgotten yours. Also unlocks the account."""
+        from .auth import AuthError, set_password
+        from .models import User
+
+        user = User.query.filter_by(username=username.strip().lower()).first()
+        if user is None:
+            raise click.ClickException(f"There is no user called {username}.")
+        try:
+            set_password(user, password)
+        except AuthError as exc:
+            raise click.ClickException(str(exc)) from exc
+        db.session.commit()
+        click.echo(f"New password set for {user.username}. They've been signed out everywhere.")
+
+    @app.cli.command("list-users")
+    def list_users_command():
+        """Show who can sign in."""
+        from .models import User
+
+        users = User.query.order_by(User.username).all()
+        if not users:
+            click.echo("No users yet. Add one with: flask --app findisci create-user yourname")
+        for user in users:
+            state = "" if user.active else "  (switched off)"
+            click.echo(f"{user.username:<24} {user.role:<7}{state}")
 
     @app.cli.command("import-statement")
     @click.argument("path", type=click.Path(exists=True, dir_okay=False))

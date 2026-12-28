@@ -55,6 +55,10 @@ def create_app(test_config: dict | None = None) -> Flask:
         ),
         MAX_CONTENT_LENGTH=5 * 1024 * 1024,  # statement uploads up to 5 MB
     )
+    if os.environ.get("FINDISCI_SECURE_COOKIES", "").lower() in ("1", "true", "yes"):
+        # Set this when FinDisci is served over HTTPS, so the sign-in cookie never
+        # travels over plain HTTP.
+        app.config["SESSION_COOKIE_SECURE"] = True
     if test_config:
         app.config.update(test_config)
     if not app.config.get("SECRET_KEY"):
@@ -65,19 +69,28 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     app.jinja_env.filters["inr"] = format_inr
 
-    from .blueprints import (adviser, categories, cooling_off, dashboard, goals, importer, nudges,
-                             reviews, rules, transactions)
+    from . import auth
 
-    for module in (dashboard, transactions, importer, rules, reviews, adviser, nudges, cooling_off,
-                   categories, goals):
+    auth.init_app(app)
+
+    from .blueprints import (adviser, categories, cooling_off, dashboard, goals, importer, nudges,
+                             reviews, rules, transactions, users)
+    from .blueprints import auth as auth_pages
+
+    for module in (auth_pages, dashboard, transactions, importer, rules, reviews, adviser, nudges,
+                   cooling_off, categories, goals, users):
         app.register_blueprint(module.bp)
 
     app.jinja_env.filters["localtime"] = _localtime
 
     @app.context_processor
     def nudge_count():
+        from flask_login import current_user
+
         from .models import Nudge
 
+        if not current_user.is_authenticated:
+            return {"open_nudge_count": 0}
         try:
             return {"open_nudge_count": Nudge.query.filter(Nudge.dismissed_at.is_(None)).count()}
         except Exception:  # noqa: BLE001 - e.g. before `flask setup` has made the tables

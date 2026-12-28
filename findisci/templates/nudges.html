@@ -2,7 +2,7 @@
 {% block title %}Nudges{% endblock %}
 {% block heading %}Nudges{% endblock %}
 {% block header_right %}
-<form method="POST" action="{{ url_for('nudges.check') }}"><button class="btn btn-quiet"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Check now</button></form>
+<form method="POST" action="{{ url_for('nudges.check') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-quiet"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Check now</button></form>
 {% endblock %}
 {% block content %}
 <p class="page-intro">FinDisci speaks up when a rule is close to its limit or over it, when last month ended over a limit, when something on your cooling-off list has waited long enough, and when a scheduled weekly review needs a look. Each thing is said once, the most important first, and at most {{ cap }} a day. Imports check straight away; the scheduler checks every hour (see docs/agents.md).</p>
@@ -12,7 +12,7 @@
 {% if open_items %}
 <div class="d-flex justify-content-between align-items-baseline mb-2">
     <h2 class="section-title mb-0">Open</h2>
-    <form method="POST" action="{{ url_for('nudges.dismiss_all') }}"><button class="btn btn-text">Dismiss all</button></form>
+    <form method="POST" action="{{ url_for('nudges.dismiss_all') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-text">Dismiss all</button></form>
 </div>
 {% include "_nudge_list.html" %}
 {% else %}

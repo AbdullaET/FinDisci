@@ -240,6 +240,12 @@ The server reads the same database as the web app (`instance/findisci.db`).
 Your figures go to Anthropic when Claude reads them through these tools, the
 same as when the review agent runs.
 
+The MCP server doesn't use the web app's sign-in. It only talks over stdin and
+stdout to the MCP client that started it on your own computer, it opens no
+network port, and every tool is read-only. Whoever can start it can already
+read the database file, so the protection is the same as for the file itself.
+Don't expose it over HTTP without adding authentication first.
+
 ## Part 3: running an agent on a schedule
 
 An agent you start by hand has you watching. A scheduled one runs at 3 a.m. with

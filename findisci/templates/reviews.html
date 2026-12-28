@@ -7,7 +7,7 @@
         <div class="dash-card">
             <h2 class="card-title">Write a review</h2>
             <p class="card-note">An AI agent reads your rules and spending for one Monday-to-Sunday week, using read-only tools, and writes a short review with one suggestion. It can't change your data. It needs Anthropic API credentials (see docs/agents.md) and takes up to a minute.</p>
-            <form method="POST" action="{{ url_for('reviews.write') }}">
+            <form method="POST" action="{{ url_for('reviews.write') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="form-field"><label class="form-label" for="review-week">Any day in the week</label>
                     <input type="date" id="review-week" name="week" class="form-control" value="{{ default_week.isoformat() }}" required></div>
                 <div class="form-actions"><button class="btn-primary-custom w-100">Write the review</button></div>
@@ -34,12 +34,12 @@
                 <p class="suggestion-label">Suggestion for next week</p>
                 <p class="mb-3">{{ r.suggestion }}</p>
                 {% if r.suggestion_status == 'pending' %}
-                <form method="POST" action="{{ url_for('reviews.decide', review_id=r.id) }}" class="d-flex gap-2">
+                <form method="POST" action="{{ url_for('reviews.decide', review_id=r.id) }}" class="d-flex gap-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button name="decision" value="accepted" class="btn btn-sm btn-quiet">Accept</button>
                     <button name="decision" value="rejected" class="btn btn-sm btn-quiet">Reject</button>
                 </form>
                 {% else %}
-                <form method="POST" action="{{ url_for('reviews.decide', review_id=r.id) }}" class="small text-muted-custom">
+                <form method="POST" action="{{ url_for('reviews.decide', review_id=r.id) }}" class="small text-muted-custom"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     You {{ r.suggestion_status }} this.
                     <button name="decision" value="pending" class="btn btn-text">Undo</button>
                 </form>

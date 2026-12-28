@@ -1,0 +1,7 @@
+{% extends "auth_base.html" %}
+{% block title %}Page expired{% endblock %}
+{% block content %}
+<h1 class="auth-title">That form had expired</h1>
+<p class="card-note">Nothing was changed. This happens when a page was open from before you signed in or out. Go back, reload the page and try again.</p>
+<a class="btn-primary-custom w-100 text-center" href="{{ url_for('dashboard.index') }}">Go to FinDisci</a>
+{% endblock %}

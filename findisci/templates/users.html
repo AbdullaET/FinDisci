@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block heading %}Users{% endblock %}
+{% block content %}
+<p class="page-intro">Everyone here sees the same money data. Admins can do everything and manage this page, editors can read and change data and run the agents, and viewers can only read.</p>
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="dash-card">
+            <h2 class="card-title">Add someone</h2>
+            <form method="POST" action="{{ url_for('users.add') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-field"><label class="form-label" for="new-username">Username</label>
+                    <input type="text" id="new-username" name="username" class="form-control" autocomplete="off" autocapitalize="none" spellcheck="false" required></div>
+                <div class="form-field"><label class="form-label" for="new-role">Role</label>
+                    <select id="new-role" name="role" class="form-select">
+                        {% for r in roles %}<option value="{{ r }}"{% if r == 'viewer' %} selected{% endif %}>{{ r | capitalize }}</option>{% endfor %}
+                    </select></div>
+                <div class="form-field"><label class="form-label" for="new-password">First password</label>
+                    <input type="password" id="new-password" name="password" class="form-control" autocomplete="new-password" minlength="10" required></div>
+                <div class="form-field"><label class="form-label" for="new-confirm">First password again</label>
+                    <input type="password" id="new-confirm" name="confirm_password" class="form-control" autocomplete="new-password" minlength="10" required></div>
+                <div class="form-actions"><button class="btn-primary-custom w-100">Add user</button></div>
+            </form>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        <div class="dash-card">
+            <h2 class="card-title">Who can sign in</h2>
+            <div class="table-responsive">
+            <table class="table table-sm table-flush align-middle users-table">
+                <thead><tr><th scope="col">User</th><th scope="col">Role</th><th scope="col">Last sign-in</th><th scope="col" class="text-end">Access</th></tr></thead>
+                <tbody>
+                {% for u in users %}
+                <tr>
+                    <td><span class="fw-medium">{{ u.username }}</span>{% if u.id == current_user.id %} <span class="source-badge">You</span>{% endif %}
+                        {% if not u.active %} <span class="status-pill pill-neutral">Switched off</span>{% endif %}</td>
+                    <td>
+                        <form method="POST" action="{{ url_for('users.change_role', user_id=u.id) }}" class="d-flex gap-2">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <select name="role" class="form-select form-select-sm" aria-label="Role for {{ u.username }}">
+                                {% for r in roles %}<option value="{{ r }}"{% if r == u.role %} selected{% endif %}>{{ r | capitalize }}</option>{% endfor %}
+                            </select>
+                            <button class="btn btn-icon" title="Save role" aria-label="Save role for {{ u.username }}"><i class="bi bi-check-lg"></i></button>
+                        </form>
+                    </td>
+                    <td class="text-muted-custom small">{{ u.last_login_at | localtime if u.last_login_at else 'Never' }}</td>
+                    <td class="text-end">
+                        {% if u.id != current_user.id %}
+                        <form method="POST" action="{{ url_for('users.set_active', user_id=u.id) }}" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            {% if u.active %}
+                            <button class="btn btn-text" onclick="return confirm('Stop {{ u.username }} from signing in?')">Switch off</button>
+                            {% else %}
+                            <input type="hidden" name="active" value="on">
+                            <button class="btn btn-text">Switch on</button>
+                            {% endif %}
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% if u.id != current_user.id %}
+                <tr class="users-reset-row">
+                    <td colspan="4">
+                        <details>
+                            <summary class="small">Set a new password for {{ u.username }}</summary>
+                            <form method="POST" action="{{ url_for('users.reset_password', user_id=u.id) }}" class="users-reset">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="password" name="password" class="form-control form-control-sm" placeholder="New password" aria-label="New password for {{ u.username }}" autocomplete="new-password" minlength="10" required>
+                                <input type="password" name="confirm_password" class="form-control form-control-sm" placeholder="Again" aria-label="New password again for {{ u.username }}" autocomplete="new-password" minlength="10" required>
+                                <button class="btn btn-quiet btn-sm">Set password</button>
+                            </form>
+                        </details>
+                    </td>
+                </tr>
+                {% endif %}
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

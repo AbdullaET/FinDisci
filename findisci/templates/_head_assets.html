@@ -1,0 +1,15 @@
+<script>
+    /* Pick the theme before the page paints: a saved choice first, else the system setting. */
+    (function () {
+        var theme = null;
+        try { theme = localStorage.getItem('findisci-theme'); } catch (e) { theme = null; }
+        if (theme !== 'light' && theme !== 'dark') {
+            theme = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-bs-theme', theme);
+    })();
+</script>
+<link href="{{ url_for('static', filename='vendor/inter/inter.css') }}" rel="stylesheet" />
+<link href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet" />
+<link href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet" />
+<link href="{{ url_for('static', filename='app.css') }}" rel="stylesheet" />
