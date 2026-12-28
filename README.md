@@ -185,6 +185,8 @@ findisci/
   blueprints/        pages: dashboard, transactions, import, rules, reviews, adviser, nudges,
                      cooling-off list, categories, goals
   templates/         Jinja + Bootstrap
+  static/app.css     design tokens (light and dark) and every style; no colours in templates
+  static/vendor/     Bootstrap, Bootstrap Icons and Inter, served locally so the app works offline
   cli.py             flask setup / import-statement / import-v1 / weekly-review / ask /
                      scheduled-run / scheduler
 migrations/          Alembic migrations (Flask-Migrate)

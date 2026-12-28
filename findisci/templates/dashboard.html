@@ -5,68 +5,72 @@
 {% block content %}
 {% include "_nudge_list.html" %}
 {% if not has_transactions %}
-<div class="dash-card text-center py-5">
-    <i class="bi bi-upload fs-1 mb-3 d-block opacity-50"></i>
-    <h5>Start with one month of your bank statement</h5>
-    <p class="text-muted-custom">Import a CSV statement, then add one money rule to see how the month went.</p>
-    <a href="{{ url_for('importer.index') }}" class="btn-primary-custom d-inline-block text-decoration-none">Import a statement</a>
+<div class="dash-card empty-state">
+    <span class="empty-icon" aria-hidden="true"><i class="bi bi-upload"></i></span>
+    <h2 class="card-title">Start with one month of your bank statement</h2>
+    <p class="text-muted-custom mb-4">Import a CSV statement, then add one money rule to see how the month went.</p>
+    <a href="{{ url_for('importer.index') }}" class="btn-primary-custom">Import a statement</a>
 </div>
 {% else %}
 
-<h5 class="mb-3">Money rules</h5>
+<h2 class="section-title">Money rules</h2>
 {% if not statuses %}
 <div class="dash-card">
-    <p class="mb-2">No rules yet. Pick one promise to keep this month, such as eating out up to ₹4,000.</p>
-    <a href="{{ url_for('rules.index') }}" class="btn btn-sm btn-primary-custom">Add a rule</a>
+    <p class="mb-3">No rules yet. Pick one promise to keep this month, such as eating out up to ₹4,000.</p>
+    <a href="{{ url_for('rules.index') }}" class="btn-primary-custom">Add a rule</a>
 </div>
 {% endif %}
 <div class="row g-4 mb-4">
     {% for s in statuses %}
     <div class="col-md-6 col-xl-4">
         <div class="dash-card h-100 mb-0 rule-card" data-rule-id="{{ s.rule.id }}">
-            <div class="d-flex justify-content-between align-items-start mb-2">
-                <h6 class="fw-bold mb-0">{{ s.rule.name }}</h6>
-                <span class="small fw-semibold status-{{ s.status }}">{{ s.label }}</span>
+            <div class="rule-card-head">
+                <h3 class="rule-name">{{ s.rule.name }}</h3>
+                <span class="status-pill status-{{ s.status }}">{{ s.label }}</span>
             </div>
-            <div class="d-flex justify-content-between align-items-end mb-2">
-                <h4 class="mb-0 fw-bold status-{{ s.status }}">{{ s.spent | inr }}</h4>
-                <span class="text-muted-custom small">of {{ s.limit | inr }}</span>
+            <div class="rule-figure">
+                <p class="big-number">{{ s.spent | inr }}</p>
+                <span class="of-limit">of {{ s.limit | inr }}</span>
             </div>
-            <div class="progress rule-bar my-2">
-                <div class="progress-bar {{ 'bg-danger' if s.status == 'broken' else ('bg-warning' if s.status == 'close' else 'bg-success') }}" style="width: {{ [s.percent, 100] | min }}%"></div>
+            <div class="progress rule-bar" role="progressbar" aria-label="Share of the limit spent" aria-valuenow="{{ s.percent }}" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-bar {{ 'bar-danger' if s.status == 'broken' else ('bar-warning' if s.status == 'close' else 'bar-success') }}" style="width: {{ [s.percent, 100] | min }}%"></div>
             </div>
-            <dl class="row small mb-0 mt-3">
-                <dt class="col-6 text-muted-custom fw-normal">Spent</dt><dd class="col-6 text-end mb-1">{{ s.percent }}%</dd>
-                <dt class="col-6 text-muted-custom fw-normal">Left to spend</dt><dd class="col-6 text-end mb-1">{{ s.remaining | inr }}</dd>
-                <dt class="col-6 text-muted-custom fw-normal">Days left</dt><dd class="col-6 text-end mb-1">{{ s.days_left }}</dd>
+            <dl class="rule-facts">
+                <div><dt>Spent</dt><dd>{{ s.percent }}%</dd></div>
+                <div><dt>Left to spend</dt><dd>{{ s.remaining | inr }}</dd></div>
+                <div><dt>Days left</dt><dd>{{ s.days_left }}</dd></div>
                 {% if s.daily_allowance is not none %}
-                <dt class="col-6 text-muted-custom fw-normal">Per day from here</dt><dd class="col-6 text-end mb-1">{{ s.daily_allowance | inr }}</dd>
+                <div><dt>Per day from here</dt><dd>{{ s.daily_allowance | inr }}</dd></div>
                 {% endif %}
             </dl>
-            <a class="small" href="{{ url_for('transactions.index', month=month.strftime('%Y-%m'), category=s.rule.category_id) }}">See {{ s.rule.category.name }} transactions</a>
+            <a class="card-link" href="{{ url_for('transactions.index', month=month.strftime('%Y-%m'), category=s.rule.category_id) }}">See {{ s.rule.category.name }} transactions <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
         </div>
     </div>
     {% endfor %}
 </div>
 
 <div class="row g-4">
-    <div class="col-md-4">
+    <div class="col-md-5 col-xl-4">
         <div class="dash-card mb-0">
-            <p class="text-muted-custom mb-1">Money out</p>
-            <h3 class="fw-bold mb-3">{{ money_out | inr }}</h3>
-            <p class="text-muted-custom mb-1">Money in</p>
-            <h3 class="fw-bold mb-0 text-success">{{ money_in | inr }}</h3>
+            <div class="stat-block">
+                <p class="stat-label">Money out</p>
+                <p class="big-number">{{ money_out | inr }}</p>
+            </div>
+            <div class="stat-block">
+                <p class="stat-label">Money in</p>
+                <p class="big-number money-in">{{ money_in | inr }}</p>
+            </div>
             {% if uncategorized %}
-            <p class="small mt-3 mb-0"><i class="bi bi-exclamation-circle text-warning"></i>
+            <p class="attention-note mb-0"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>
                 <a href="{{ url_for('transactions.index', month=month.strftime('%Y-%m')) }}">{{ uncategorized }} transaction{{ 's' if uncategorized != 1 }} need a category</a></p>
             {% endif %}
         </div>
     </div>
-    <div class="col-md-8">
+    <div class="col-md-7 col-xl-8">
         <div class="dash-card mb-0">
-            <h6 class="fw-bold mb-1">Spending by category</h6>
-            <p class="small text-muted-custom mb-3">Refunds are taken off the category they belong to.</p>
-            <table class="table table-sm">
+            <h2 class="card-title mb-1">Spending by category</h2>
+            <p class="card-note">Refunds are taken off the category they belong to.</p>
+            <table class="table table-sm table-flush category-table">
                 {% for name, amount in by_category %}
                 <tr><td>{{ name }}</td><td class="text-end">{{ amount | inr }}</td></tr>
                 {% else %}

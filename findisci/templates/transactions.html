@@ -6,38 +6,40 @@
 <div class="row g-4">
     <div class="col-xl-9">
         <div class="dash-card">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h5 class="mb-0">{{ month.strftime('%B %Y') }}{% if category_id %} · filtered{% endif %}</h5>
-                <div class="d-flex gap-3 small">
+            <div class="card-head">
+                <h2 class="card-title">{{ month.strftime('%B %Y') }}{% if category_id %} · filtered{% endif %}</h2>
+                <div class="card-links">
                     {% if category_id %}<a href="{{ url_for('transactions.index', month=month.strftime('%Y-%m')) }}">Show all</a>{% endif %}
-                    <a href="{{ url_for('transactions.export') }}"><i class="bi bi-download"></i> Export CSV</a>
+                    <a href="{{ url_for('transactions.export') }}"><i class="bi bi-download" aria-hidden="true"></i> Export CSV</a>
                 </div>
             </div>
-            <p class="small text-muted-custom">Change a category and FinDisci remembers it for that merchant, now and in future imports.</p>
+            <p class="card-note">Change a category and FinDisci remembers it for that merchant, now and in future imports. Tap a bank description to see all of it.</p>
             {% if transactions %}
             <div class="table-responsive">
-            <table class="table table-sm align-middle" id="transactionsTable">
-                <thead><tr><th>Date</th><th>Description</th><th>Merchant</th><th class="text-end">Amount</th><th>Category</th><th></th></tr></thead>
+            <table class="table table-sm table-flush align-middle txn-table" id="transactionsTable">
+                <thead><tr><th>Date</th><th>Merchant</th><th class="text-end">Amount</th><th>Category</th><th><span class="visually-hidden">Delete</span></th></tr></thead>
                 <tbody>
                 {% for t in transactions %}
                 <tr data-txn-id="{{ t.id }}">
-                    <td class="text-muted-custom small text-nowrap">{{ t.date.strftime('%d %b') }}</td>
-                    <td class="small" style="max-width: 320px; word-break: break-word;">{{ t.description }}</td>
-                    <td class="small fw-medium">{{ t.merchant }}</td>
-                    <td class="text-end fw-semibold text-nowrap {{ 'text-success' if t.direction == 'credit' else 'text-danger' }}">{{ '+' if t.direction == 'credit' else '−' }}{{ t.amount | inr }}</td>
-                    <td>
-                        <form method="POST" action="{{ url_for('transactions.change_category', txn_id=t.id) }}" class="d-flex align-items-center gap-1">
+                    <td class="txn-date">{{ t.date.strftime('%d %b') }}</td>
+                    <td class="txn-main">
+                        <div class="txn-merchant">{{ t.merchant }}</div>
+                        <button type="button" class="txn-desc" title="{{ t.description }}" aria-expanded="false">{{ t.description }}</button>
+                    </td>
+                    <td class="txn-amount {{ 'money-in' if t.direction == 'credit' else 'money-out' }}">{{ '+' if t.direction == 'credit' else '−' }}{{ t.amount | inr }}</td>
+                    <td class="txn-category">
+                        <form method="POST" action="{{ url_for('transactions.change_category', txn_id=t.id) }}">
                             <input type="hidden" name="month" value="{{ month.strftime('%Y-%m') }}">
-                            <select name="category_id" class="form-select cat-select" onchange="this.form.submit()" aria-label="Category">
+                            <select name="category_id" class="form-select form-select-sm cat-select" onchange="this.form.submit()" aria-label="Category">
                                 {% for c in categories %}<option value="{{ c.id }}" {{ 'selected' if c.id == t.category_id }}>{{ c.name }}</option>{% endfor %}
                             </select>
-                            <span class="badge bg-secondary bg-opacity-25 source-badge" title="Where this category came from">{{ t.category_source }}</span>
+                            <span class="source-badge" title="Where this category came from">{{ t.category_source }}</span>
                         </form>
                     </td>
-                    <td>
+                    <td class="txn-actions">
                         <form method="POST" action="{{ url_for('transactions.delete', txn_id=t.id) }}" onsubmit="return confirm('Delete this transaction?')">
                             <input type="hidden" name="month" value="{{ month.strftime('%Y-%m') }}">
-                            <button class="btn btn-sm text-danger p-1" title="Delete"><i class="bi bi-trash3"></i></button>
+                            <button class="btn btn-icon danger" title="Delete" aria-label="Delete transaction"><i class="bi bi-trash3"></i></button>
                         </form>
                     </td>
                 </tr>
@@ -46,28 +48,28 @@
             </table>
             </div>
             {% else %}
-            <p class="text-muted-custom mb-0">No transactions for this month. <a href="{{ url_for('importer.index') }}">Import a statement</a> or add one on the right.</p>
+            <p class="empty-line">No transactions for this month. <a href="{{ url_for('importer.index') }}">Import a statement</a> or add one with Quick add.</p>
             {% endif %}
         </div>
     </div>
     <div class="col-xl-3">
         <div class="dash-card">
-            <h6 class="fw-bold mb-3">Quick add (cash)</h6>
+            <h2 class="card-title">Quick add (cash)</h2>
             <form method="POST" action="{{ url_for('transactions.add') }}">
-                <div class="mb-2"><label class="form-label small text-muted-custom">Date</label>
-                    <input type="date" name="date" class="form-control" value="{{ today }}" required></div>
-                <div class="mb-2"><label class="form-label small text-muted-custom">Description</label>
-                    <input type="text" name="description" class="form-control" placeholder="e.g. Vegetables" required></div>
-                <div class="mb-2"><label class="form-label small text-muted-custom">Amount (₹)</label>
-                    <input type="text" inputmode="decimal" name="amount" class="form-control" placeholder="0.00" required></div>
-                <div class="mb-2"><label class="form-label small text-muted-custom">Money</label>
-                    <select name="direction" class="form-select"><option value="debit">Out</option><option value="credit">In</option></select></div>
-                <div class="mb-3"><label class="form-label small text-muted-custom">Category</label>
-                    <select name="category_id" class="form-select">
+                <div class="form-field"><label class="form-label" for="qa-date">Date</label>
+                    <input type="date" id="qa-date" name="date" class="form-control" value="{{ today }}" required></div>
+                <div class="form-field"><label class="form-label" for="qa-description">Description</label>
+                    <input type="text" id="qa-description" name="description" class="form-control" placeholder="e.g. Vegetables" required></div>
+                <div class="form-field"><label class="form-label" for="qa-amount">Amount (₹)</label>
+                    <input type="text" id="qa-amount" inputmode="decimal" name="amount" class="form-control" placeholder="0.00" required></div>
+                <div class="form-field"><label class="form-label" for="qa-direction">Money</label>
+                    <select id="qa-direction" name="direction" class="form-select"><option value="debit">Out</option><option value="credit">In</option></select></div>
+                <div class="form-field"><label class="form-label" for="qa-category">Category</label>
+                    <select id="qa-category" name="category_id" class="form-select">
                         <option value="">Guess from description</option>
                         {% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
                     </select></div>
-                <button class="btn-primary-custom w-100">Add</button>
+                <div class="form-actions"><button class="btn-primary-custom w-100">Add</button></div>
             </form>
         </div>
     </div>

@@ -5,33 +5,36 @@
 <div class="row g-4">
     <div class="col-lg-6">
         <div class="dash-card">
+            <h2 class="card-title">Upload</h2>
             <form method="POST" enctype="multipart/form-data">
-                <label class="form-label">Statement file (CSV)</label>
-                <input type="file" name="statement" accept=".csv,.txt" class="form-control mb-3" required>
-                <button class="btn-primary-custom">Import</button>
+                <div class="form-field"><label class="form-label" for="statement-file">Statement file (CSV)</label>
+                    <input type="file" id="statement-file" name="statement" accept=".csv,.txt" class="form-control" required></div>
+                <div class="form-actions"><button class="btn-primary-custom">Import</button></div>
             </form>
-            <hr>
-            <p class="small text-muted-custom mb-1">FinDisci finds the header row by name, so lines of account details above it are fine. It understands:</p>
+            <hr class="divider">
+            <p class="card-note mb-2">FinDisci finds the header row by name, so lines of account details above it are fine. It understands:</p>
             <ul class="small text-muted-custom">
                 <li>Withdrawal and deposit columns (or Debit and Credit)</li>
                 <li>One Amount column with a Dr/Cr column</li>
                 <li>One signed Amount column, where negative means money out</li>
             </ul>
-            <p class="small text-muted-custom mb-0">Importing the same file again won't add anything twice.</p>
+            <p class="card-note mb-0">Importing the same file again won't add anything twice.</p>
         </div>
     </div>
     <div class="col-lg-6">
         <div class="dash-card">
-            <h6 class="fw-bold mb-3">Recent imports</h6>
-            <table class="table table-sm">
+            <h2 class="card-title">Recent imports</h2>
+            <div class="table-responsive" tabindex="0" role="region" aria-label="Recent imports">
+            <table class="table table-sm table-flush">
                 <thead><tr><th>File</th><th>When</th><th class="text-end">Added</th><th class="text-end">Already there</th></tr></thead>
                 {% for b in batches %}
-                <tr><td class="small">{{ b.filename }}</td><td class="small text-muted-custom">{{ b.imported_at.strftime('%d %b %Y %H:%M') }}</td>
+                <tr><td class="fw-medium">{{ b.filename }}</td><td class="text-muted-custom text-nowrap">{{ b.imported_at.strftime('%d %b %Y %H:%M') }}</td>
                     <td class="text-end">{{ b.added }}</td><td class="text-end">{{ b.duplicates }}</td></tr>
                 {% else %}
                 <tr><td colspan="4" class="text-muted-custom">Nothing imported yet.</td></tr>
                 {% endfor %}
             </table>
+            </div>
         </div>
     </div>
 </div>
