@@ -8,7 +8,7 @@
             <div class="nudge-message">{{ n.message }}</div>
             <div class="nudge-meta">{{ n.created_at | localtime }} · <a href="{{ url_for(n.endpoint, **(n.endpoint_args or {})) }}">Open</a></div>
         </div>
-        <form method="POST" action="{{ url_for('nudges.dismiss', nudge_id=n.id) }}">
+        <form method="POST" action="{{ url_for('nudges.dismiss', nudge_id=n.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="next" value="{{ nudge_next or request.path }}">
             <button class="btn btn-sm btn-quiet" title="Dismiss">Dismiss</button>
         </form>

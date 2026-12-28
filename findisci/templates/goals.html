@@ -9,7 +9,7 @@
         <div class="dash-card h-100 mb-0 goal-card">
             <div class="rule-card-head">
                 <h2 class="rule-name text-truncate">{{ g.name }}</h2>
-                <form method="POST" action="{{ url_for('goals.delete', goal_id=g.id) }}" onsubmit="return confirm('Delete this goal?')">
+                <form method="POST" action="{{ url_for('goals.delete', goal_id=g.id) }}" onsubmit="return confirm('Delete this goal?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button class="btn btn-icon danger" title="Delete goal" aria-label="Delete goal"><i class="bi bi-x-lg"></i></button></form>
             </div>
             <div class="rule-figure">
@@ -17,7 +17,7 @@
                 <span class="of-limit">of {{ g.target | inr }}</span>
             </div>
             <div class="progress rule-bar" role="progressbar" aria-label="Share of the goal saved" aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar bar-success" style="width: {{ [pct, 100] | min }}%"></div></div>
-            <form method="POST" action="{{ url_for('goals.save', goal_id=g.id) }}" class="d-flex gap-2 mt-auto pt-2">
+            <form method="POST" action="{{ url_for('goals.save', goal_id=g.id) }}" class="d-flex gap-2 mt-auto pt-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="text" inputmode="decimal" name="amount" class="form-control form-control-sm" placeholder="+ ₹" aria-label="Amount to add" required>
                 <button class="btn btn-sm btn-quiet">Add</button>
             </form>
@@ -27,7 +27,7 @@
     <div class="col-md-6 col-lg-4">
         <div class="dash-card h-100 mb-0">
             <h2 class="card-title">New goal</h2>
-            <form method="POST" action="{{ url_for('goals.add') }}">
+            <form method="POST" action="{{ url_for('goals.add') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="form-field"><label class="form-label" for="goal-name">Name</label>
                     <input type="text" id="goal-name" name="name" class="form-control" placeholder="e.g. Emergency fund" required></div>
                 <div class="form-field"><label class="form-label" for="goal-target">Target (₹)</label>

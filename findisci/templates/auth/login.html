@@ -1,0 +1,33 @@
+{% extends "auth_base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<h1 class="auth-title">Sign in</h1>
+{% if no_users %}
+<div class="callout callout-info" role="note">
+    <i class="bi bi-info-circle" aria-hidden="true"></i>
+    <div>No one can sign in yet. Make the first account in a terminal, in the FinDisci folder:
+        <code class="d-block mt-2">flask --app findisci create-user yourname</code></div>
+</div>
+{% endif %}
+{% if error %}
+<div class="callout callout-danger" role="alert" id="login-error">
+    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+    <div>{{ error }}</div>
+</div>
+{% endif %}
+<form method="POST" action="{{ url_for('auth.login', next=next_url) if next_url else url_for('auth.login') }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-field"><label class="form-label" for="username">Username</label>
+        <input type="text" id="username" name="username" class="form-control" value="{{ username }}"
+               autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus
+               {% if error %}aria-describedby="login-error"{% endif %}></div>
+    <div class="form-field"><label class="form-label" for="password">Password</label>
+        <input type="password" id="password" name="password" class="form-control"
+               autocomplete="current-password" required></div>
+    <div class="form-field form-check auth-remember">
+        <input type="checkbox" class="form-check-input" id="remember" name="remember">
+        <label class="form-check-label" for="remember">Keep me signed in for 14 days</label>
+    </div>
+    <div class="form-actions"><button type="submit" class="btn-primary-custom w-100">Sign in</button></div>
+</form>
+{% endblock %}

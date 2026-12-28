@@ -28,7 +28,7 @@
                     </td>
                     <td class="txn-amount {{ 'money-in' if t.direction == 'credit' else 'money-out' }}">{{ '+' if t.direction == 'credit' else '−' }}{{ t.amount | inr }}</td>
                     <td class="txn-category">
-                        <form method="POST" action="{{ url_for('transactions.change_category', txn_id=t.id) }}">
+                        <form method="POST" action="{{ url_for('transactions.change_category', txn_id=t.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="month" value="{{ month.strftime('%Y-%m') }}">
                             <select name="category_id" class="form-select form-select-sm cat-select" onchange="this.form.submit()" aria-label="Category">
                                 {% for c in categories %}<option value="{{ c.id }}" {{ 'selected' if c.id == t.category_id }}>{{ c.name }}</option>{% endfor %}
@@ -37,7 +37,7 @@
                         </form>
                     </td>
                     <td class="txn-actions">
-                        <form method="POST" action="{{ url_for('transactions.delete', txn_id=t.id) }}" onsubmit="return confirm('Delete this transaction?')">
+                        <form method="POST" action="{{ url_for('transactions.delete', txn_id=t.id) }}" onsubmit="return confirm('Delete this transaction?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="month" value="{{ month.strftime('%Y-%m') }}">
                             <button class="btn btn-icon danger" title="Delete" aria-label="Delete transaction"><i class="bi bi-trash3"></i></button>
                         </form>
@@ -55,7 +55,7 @@
     <div class="col-xl-3">
         <div class="dash-card">
             <h2 class="card-title">Quick add (cash)</h2>
-            <form method="POST" action="{{ url_for('transactions.add') }}">
+            <form method="POST" action="{{ url_for('transactions.add') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="form-field"><label class="form-label" for="qa-date">Date</label>
                     <input type="date" id="qa-date" name="date" class="form-control" value="{{ today }}" required></div>
                 <div class="form-field"><label class="form-label" for="qa-description">Description</label>

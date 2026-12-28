@@ -13,7 +13,7 @@
                     <td class="fw-medium text-nowrap align-top pt-3">{{ c.name }}</td>
                     <td>
                         {% for k in c.keywords | sort(attribute='keyword') %}
-                        <form method="POST" action="{{ url_for('categories.delete_keyword', keyword_id=k.id) }}" class="d-inline">
+                        <form method="POST" action="{{ url_for('categories.delete_keyword', keyword_id=k.id) }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <span class="chip">{{ k.keyword }}
                                 <button title="Remove {{ k.keyword }}" aria-label="Remove {{ k.keyword }}"><i class="bi bi-x"></i></button></span>
                         </form>
@@ -28,7 +28,7 @@
             <table class="table table-sm table-flush">
                 {% for m in merchants %}
                 <tr><td class="fw-medium">{{ m.merchant }}</td><td class="text-muted-custom">{{ m.category.name }}</td>
-                    <td class="text-end"><form method="POST" action="{{ url_for('categories.forget_merchant', merchant_id=m.id) }}"><button class="btn btn-text">Forget</button></form></td></tr>
+                    <td class="text-end"><form method="POST" action="{{ url_for('categories.forget_merchant', merchant_id=m.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-text">Forget</button></form></td></tr>
                 {% else %}
                 <tr><td class="text-muted-custom">None yet. Change a category on the Transactions page and it shows here.</td></tr>
                 {% endfor %}
@@ -38,7 +38,7 @@
     <div class="col-lg-4">
         <div class="dash-card">
             <h2 class="card-title">Add a keyword</h2>
-            <form method="POST" action="{{ url_for('categories.add_keyword') }}">
+            <form method="POST" action="{{ url_for('categories.add_keyword') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="form-field"><label class="form-label" for="kw-keyword">Keyword</label>
                     <input type="text" id="kw-keyword" name="keyword" class="form-control" placeholder="e.g. CHAAYOS" required></div>
                 <div class="form-field"><label class="form-label" for="kw-category">Category</label>
@@ -50,7 +50,7 @@
         </div>
         <div class="dash-card">
             <h2 class="card-title">Add a category</h2>
-            <form method="POST" action="{{ url_for('categories.add_category') }}">
+            <form method="POST" action="{{ url_for('categories.add_category') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="form-field"><label class="form-label" for="cat-name">Name</label>
                     <input type="text" id="cat-name" name="name" class="form-control" placeholder="e.g. Kids" required></div>
                 <div class="form-actions"><button class="btn-primary-custom w-100">Add category</button></div>

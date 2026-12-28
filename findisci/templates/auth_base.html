@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}Sign in{% endblock %} · FinDisci</title>
+    {% include "_head_assets.html" %}
+</head>
+<body class="auth-page">
+<main class="auth-shell" id="content">
+    <div class="auth-brand">
+        <span class="brand-mark" aria-hidden="true"><i class="bi bi-wallet2"></i></span>
+        <p class="brand-name">FinDisci</p>
+    </div>
+    <div class="auth-card">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+        <div class="callout {{ 'callout-success' if category == 'success' else 'callout-danger' }}" role="alert">
+            <i class="bi {% if category == 'success' %}bi-check-circle{% else %}bi-exclamation-circle{% endif %}" aria-hidden="true"></i>
+            <div>{{ message }}</div>
+        </div>
+        {% endfor %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+    </div>
+    <p class="auth-foot">Your money rules, kept on your own computer.</p>
+</main>
+</body>
+</html>

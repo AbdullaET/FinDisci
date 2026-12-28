@@ -321,3 +321,65 @@ class AdviserTurn(db.Model):
 
     __table_args__ = (db.UniqueConstraint("conversation_id", "position",
                                           name="uq_adviser_turns_position"),)
+
+
+# Roles, from most to least access. Every signed-in person sees the same money
+# data (FinDisci keeps one household's data); the role decides what they can do.
+ROLE_ADMIN = "admin"    # everything, plus managing who can sign in
+ROLE_EDITOR = "editor"  # read and change money data, run the agents
+ROLE_VIEWER = "viewer"  # read only
+ROLES = (ROLE_ADMIN, ROLE_EDITOR, ROLE_VIEWER)
+
+
+class User(db.Model):
+    """Someone who can sign in to the web app.
+
+    The password is stored only as a salted scrypt hash. ``session_token`` is
+    what the sign-in cookie names, so changing it (on a new password, a role
+    change or deactivation) signs that person out everywhere.
+    """
+
+    __tablename__ = "users"
+
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(64), unique=True, nullable=False)  # stored lower-case
+    password_hash = db.Column(db.String(255), nullable=False)
+    role = db.Column(db.String(16), nullable=False, default=ROLE_VIEWER)
+    active = db.Column(db.Boolean, nullable=False, default=True)
+    session_token = db.Column(db.String(64), unique=True, nullable=False)
+    failed_logins = db.Column(db.Integer, nullable=False, default=0)
+    locked_until = db.Column(db.DateTime(timezone=True), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=_utcnow, nullable=False)
+    password_changed_at = db.Column(db.DateTime(timezone=True), default=_utcnow, nullable=False)
+    last_login_at = db.Column(db.DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        db.CheckConstraint("role IN ('admin', 'editor', 'viewer')", name="ck_users_role"),
+    )
+
+    # The four members Flask-Login expects.
+    @property
+    def is_authenticated(self):
+        return True
+
+    @property
+    def is_active(self):
+        return bool(self.active)
+
+    @property
+    def is_anonymous(self):
+        return False
+
+    def get_id(self):
+        return self.session_token
+
+    @property
+    def is_admin(self):
+        return self.role == ROLE_ADMIN
+
+    @property
+    def can_edit(self):
+        return self.role in (ROLE_ADMIN, ROLE_EDITOR)
+
+    def __repr__(self):
+        return f"<User {self.username} ({self.role})>"
