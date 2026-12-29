@@ -98,7 +98,7 @@ def test_accept_and_reject_only_record_the_decision(client, eating_out_rule, fak
 
 def test_weekly_review_command(app, eating_out_rule, fake_model):
     fake_model(*_script())
-    result = app.test_cli_runner().invoke(args=["weekly-review", "--week", "2026-11-19", "--model", "m"])
+    result = app.test_cli_runner().invoke(args=["weekly-review", "--user", "admin", "--week", "2026-11-19", "--model", "m"])
     assert result.exit_code == 0, result.output
     assert "Reviewing 2026-11-16 to 2026-11-22" in result.output
     assert "Slipped: Eating out up to ₹4,000 a month" in result.output
@@ -107,11 +107,11 @@ def test_weekly_review_command(app, eating_out_rule, fake_model):
 
 
 def test_weekly_review_command_errors(app, imported, monkeypatch):
-    result = app.test_cli_runner().invoke(args=["weekly-review", "--week", "next week"])
+    result = app.test_cli_runner().invoke(args=["weekly-review", "--user", "admin", "--week", "next week"])
     assert result.exit_code != 0 and "YYYY-MM-DD" in result.output
 
     def no_credentials():
         raise ReviewError("No Anthropic API credentials found.")
     monkeypatch.setattr(review_module, "make_client", no_credentials)
-    result = app.test_cli_runner().invoke(args=["weekly-review"])
+    result = app.test_cli_runner().invoke(args=["weekly-review", "--user", "admin"])
     assert result.exit_code != 0 and "No Anthropic API credentials" in result.output

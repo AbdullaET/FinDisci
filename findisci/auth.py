@@ -19,11 +19,16 @@ to add a decorator:
   static files.
 - Viewers may only read (GET/HEAD). Anything that changes data needs an editor
   or admin.
-- The Users pages are admin-only (``admin_required``).
+- The Users pages, and changes to the shared categories and keyword rules, are
+  admin-only (``admin_required``).
+
+Whose data a signed-in person sees is decided separately, in ``owner.py``:
+everyone, admins included, sees and changes only their own money data.
 
 The command line (``flask ...``), scheduled runs and the MCP server don't go
 through HTTP, so none of this applies to them: whoever can run commands on the
-computer can already read the database file.
+computer can already read the database file. They say whose data they work
+on with ``--user`` (see ``owner.acting_as``).
 """
 
 import secrets

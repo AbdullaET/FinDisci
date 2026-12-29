@@ -8,6 +8,7 @@ from ..agent.adviser import (VERDICT_LABELS, AdviserError, ask, default_as_of, s
                              tool_log_lines)
 from ..extensions import db
 from ..models import AdviserConversation
+from ..owner import owned_or_404, owned_or_none
 
 bp = Blueprint("adviser", __name__, url_prefix="/adviser")
 
@@ -24,7 +25,7 @@ def index():
                                                        AdviserConversation.id.desc()).all()
     selected = None
     if request.args.get("c"):
-        selected = db.session.get(AdviserConversation, request.args.get("c", type=int))
+        selected = owned_or_none(AdviserConversation, request.args.get("c", type=int))
     return render_template(
         "adviser.html",
         conversations=conversations,
@@ -40,7 +41,7 @@ def index():
 def ask_question():
     conversation = None
     if request.form.get("conversation_id"):
-        conversation = db.get_or_404(AdviserConversation, request.form.get("conversation_id", type=int))
+        conversation = owned_or_404(AdviserConversation, request.form.get("conversation_id", type=int))
     back = url_for("adviser.index", c=conversation.id) if conversation else url_for("adviser.index")
     try:
         as_of = date.fromisoformat(request.form["as_of"]) if request.form.get("as_of") else default_as_of()
@@ -59,7 +60,7 @@ def ask_question():
 
 @bp.route("/<int:conversation_id>/delete", methods=["POST"])
 def delete(conversation_id):
-    conversation = db.get_or_404(AdviserConversation, conversation_id)
+    conversation = owned_or_404(AdviserConversation, conversation_id)
     db.session.delete(conversation)
     db.session.commit()
     flash("Conversation deleted.", "success")

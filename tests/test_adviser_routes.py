@@ -87,7 +87,7 @@ def test_unknown_conversation_shows_the_start_page(client, imported):
 def test_ask_command(app, eating_out_rule, fake_model):
     fake_model(*plan_then_answer(), *plan_then_answer())
     runner = app.test_cli_runner()
-    result = runner.invoke(args=["ask", QUESTION, "--as-of", "2026-11-22", "--model", "m"])
+    result = runner.invoke(args=["ask", "--user", "admin", QUESTION, "--as-of", "2026-11-22", "--model", "m"])
     assert result.exit_code == 0, result.output
     assert "[x] See what a ₹1,500 dinner does to the eating out rule" in result.output
     assert "round 2: what_if_spend(" in result.output
@@ -95,18 +95,18 @@ def test_ask_command(app, eating_out_rule, fake_model):
     assert "1. You've spent ₹3,232 of ₹4,000" in result.output
     assert "Saved as conversation 1" in result.output
 
-    result = runner.invoke(args=["ask", "What if I spend ₹700?", "--as-of", "2026-11-22", "--follow-up", "1"])
+    result = runner.invoke(args=["ask", "--user", "admin", "What if I spend ₹700?", "--as-of", "2026-11-22", "--follow-up", "1"])
     assert result.exit_code == 0, result.output
     assert AdviserTurn.query.count() == 2
 
 
 def test_ask_command_errors(app, imported, monkeypatch):
     runner = app.test_cli_runner()
-    assert "YYYY-MM-DD" in runner.invoke(args=["ask", "Q?", "--as-of", "soon"]).output
-    assert "no conversation 7" in runner.invoke(args=["ask", "Q?", "--follow-up", "7"]).output
+    assert "YYYY-MM-DD" in runner.invoke(args=["ask", "--user", "admin", "Q?", "--as-of", "soon"]).output
+    assert "no conversation 7" in runner.invoke(args=["ask", "--user", "admin", "Q?", "--follow-up", "7"]).output
 
     def no_credentials():
         raise AdviserError("No Anthropic API credentials found.")
     monkeypatch.setattr(adviser_module, "make_client", no_credentials)
-    result = runner.invoke(args=["ask", "Q?"])
+    result = runner.invoke(args=["ask", "--user", "admin", "Q?"])
     assert result.exit_code != 0 and "No Anthropic API credentials" in result.output

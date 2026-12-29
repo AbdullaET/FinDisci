@@ -5,6 +5,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from ..extensions import db
 from ..models import Goal
 from ..money import parse_rupees, to_paise
+from ..owner import owned_or_404
 
 bp = Blueprint("goals", __name__, url_prefix="/goals")
 
@@ -35,7 +36,7 @@ def add():
 
 @bp.route("/<int:goal_id>/save", methods=["POST"])
 def save(goal_id):
-    goal = db.get_or_404(Goal, goal_id)
+    goal = owned_or_404(Goal, goal_id)
     try:
         amount = parse_rupees(request.form.get("amount", ""))
     except ValueError:
@@ -49,7 +50,7 @@ def save(goal_id):
 
 @bp.route("/<int:goal_id>/delete", methods=["POST"])
 def delete(goal_id):
-    goal = db.get_or_404(Goal, goal_id)
+    goal = owned_or_404(Goal, goal_id)
     db.session.delete(goal)
     db.session.commit()
     flash("Goal deleted.", "success")

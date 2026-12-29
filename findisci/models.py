@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 
 from .extensions import db
 from .money import from_paise
+from .owner import OwnedMixin
 
 DEBIT = "debit"
 CREDIT = "credit"
@@ -49,20 +50,23 @@ class CategoryKeyword(db.Model):
     category = db.relationship("Category", back_populates="keywords")
 
 
-class MerchantCategory(db.Model):
+class MerchantCategory(OwnedMixin, db.Model):
     """Your correction for a merchant. It wins over keyword rules."""
 
     __tablename__ = "merchant_categories"
 
     id = db.Column(db.Integer, primary_key=True)
-    merchant = db.Column(db.String(128), unique=True, nullable=False)
+    merchant = db.Column(db.String(128), nullable=False)
     category_id = db.Column(db.Integer, db.ForeignKey("categories.id"), nullable=False)
     updated_at = db.Column(db.DateTime(timezone=True), default=_utcnow, onupdate=_utcnow)
 
     category = db.relationship("Category")
 
+    __table_args__ = (db.UniqueConstraint("user_id", "merchant",
+                                          name="uq_merchant_categories_user_merchant"),)
 
-class ImportBatch(db.Model):
+
+class ImportBatch(OwnedMixin, db.Model):
     """One statement file (or v1 database) imported at one time."""
 
     __tablename__ = "import_batches"
@@ -75,7 +79,7 @@ class ImportBatch(db.Model):
     skipped_lines = db.Column(db.Integer, default=0, nullable=False)
 
 
-class Transaction(db.Model):
+class Transaction(OwnedMixin, db.Model):
     __tablename__ = "transactions"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -87,7 +91,7 @@ class Transaction(db.Model):
     category_id = db.Column(db.Integer, db.ForeignKey("categories.id"), nullable=False)
     category_source = db.Column(db.String(16), nullable=False, default=SOURCE_DEFAULT)
     source = db.Column(db.String(16), nullable=False)  # statement, manual, v1
-    fingerprint = db.Column(db.String(64), unique=True, nullable=True)
+    fingerprint = db.Column(db.String(64), nullable=True)  # unique per user
     import_batch_id = db.Column(db.Integer, db.ForeignKey("import_batches.id"), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), default=_utcnow, nullable=False)
 
@@ -97,6 +101,8 @@ class Transaction(db.Model):
     __table_args__ = (
         db.CheckConstraint("amount_paise > 0", name="ck_transactions_amount_positive"),
         db.CheckConstraint("direction IN ('debit', 'credit')", name="ck_transactions_direction"),
+        # Per user, so two people can import the same statement.
+        db.UniqueConstraint("user_id", "fingerprint", name="uq_transactions_user_fingerprint"),
     )
 
     @property
@@ -104,7 +110,7 @@ class Transaction(db.Model):
         return from_paise(self.amount_paise)
 
 
-class MoneyRule(db.Model):
+class MoneyRule(OwnedMixin, db.Model):
     """A money promise. Milestone 1 has one kind: a monthly limit on a category."""
 
     __tablename__ = "money_rules"
@@ -126,7 +132,7 @@ class MoneyRule(db.Model):
         return from_paise(self.monthly_limit_paise)
 
 
-class Goal(db.Model):
+class Goal(OwnedMixin, db.Model):
     """Savings goal, carried over from v1."""
 
     __tablename__ = "goals"
@@ -150,7 +156,7 @@ REVIEW_ACCEPTED = "accepted"
 REVIEW_REJECTED = "rejected"
 
 
-class WeeklyReview(db.Model):
+class WeeklyReview(OwnedMixin, db.Model):
     """A review the agent wrote for one Monday-to-Sunday week.
 
     The agent only ever writes these rows. Accepting its suggestion records your
@@ -194,7 +200,7 @@ PURCHASE_BOUGHT = "bought"
 PURCHASE_DROPPED = "dropped"
 
 
-class PlannedPurchase(db.Model):
+class PlannedPurchase(OwnedMixin, db.Model):
     """Something you want to buy, waiting out its cooling-off period first.
 
     Times are naive UTC (see ``utc_naive``). FinDisci never buys anything; it
@@ -229,11 +235,12 @@ class PlannedPurchase(db.Model):
         return self.status == PURCHASE_WAITING and utc_naive(now) >= self.ready_at
 
 
-class Nudge(db.Model):
+class Nudge(OwnedMixin, db.Model):
     """A short message FinDisci decided was worth your attention.
 
-    ``dedupe_key`` is unique, so the same thing is never said twice: for example
-    ``rule:3:2026-11:broken`` for rule 3 going over its limit in November.
+    ``dedupe_key`` is unique for each user, so the same thing is never said
+    twice: for example ``rule:3:2026-11:broken`` for rule 3 going over its
+    limit in November.
     """
 
     __tablename__ = "nudges"
@@ -242,12 +249,14 @@ class Nudge(db.Model):
     created_at = db.Column(db.DateTime, nullable=False, index=True)  # naive UTC
     kind = db.Column(db.String(32), nullable=False)
     priority = db.Column(db.Integer, nullable=False)  # lower speaks first
-    dedupe_key = db.Column(db.String(128), unique=True, nullable=False)
+    dedupe_key = db.Column(db.String(128), nullable=False)  # unique per user
     message = db.Column(db.Text, nullable=False)
     # Where the nudge's link goes: a Flask endpoint and its arguments.
     endpoint = db.Column(db.String(64), nullable=False)
     endpoint_args = db.Column(db.JSON, nullable=False, default=dict)
     dismissed_at = db.Column(db.DateTime, nullable=True)
+
+    __table_args__ = (db.UniqueConstraint("user_id", "dedupe_key", name="uq_nudges_user_dedupe_key"),)
 
 
 JOB_RUNNING = "running"
@@ -255,12 +264,13 @@ JOB_OK = "ok"
 JOB_FAILED = "failed"
 
 
-class JobRun(db.Model):
+class JobRun(OwnedMixin, db.Model):
     """One scheduled job for one period, such as the weekly review for 2026-W47.
 
-    ``(job, period_key)`` is unique. That one constraint makes jobs safe to run
-    from cron, a loop and a button at the same time: whoever inserts the row
-    first does the work, everyone else sees it is taken.
+    Each user's jobs run on their own data. ``(user_id, job, period_key)`` is
+    unique. That one constraint makes jobs safe to run from cron, a loop and a
+    button at the same time: whoever inserts the row first does the work,
+    everyone else sees it is taken.
     """
 
     __tablename__ = "job_runs"
@@ -274,10 +284,11 @@ class JobRun(db.Model):
     finished_at = db.Column(db.DateTime, nullable=True)
     detail = db.Column(db.Text, nullable=True)
 
-    __table_args__ = (db.UniqueConstraint("job", "period_key", name="uq_job_runs_job_period"),)
+    __table_args__ = (db.UniqueConstraint("user_id", "job", "period_key",
+                                          name="uq_job_runs_user_job_period"),)
 
 
-class AdviserConversation(db.Model):
+class AdviserConversation(OwnedMixin, db.Model):
     """A thread of questions to the adviser, so follow-ups keep their context."""
 
     __tablename__ = "adviser_conversations"
@@ -323,10 +334,10 @@ class AdviserTurn(db.Model):
                                           name="uq_adviser_turns_position"),)
 
 
-# Roles, from most to least access. Every signed-in person sees the same money
-# data (FinDisci keeps one household's data); the role decides what they can do.
-ROLE_ADMIN = "admin"    # everything, plus managing who can sign in
-ROLE_EDITOR = "editor"  # read and change money data, run the agents
+# Roles, from most to least access. Everyone sees only their own money data
+# (see owner.py); the role decides what they can do with it.
+ROLE_ADMIN = "admin"    # everything, plus managing who can sign in and the shared categories
+ROLE_EDITOR = "editor"  # read and change their money data, run the agents
 ROLE_VIEWER = "viewer"  # read only
 ROLES = (ROLE_ADMIN, ROLE_EDITOR, ROLE_VIEWER)
 
