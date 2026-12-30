@@ -235,6 +235,64 @@ python -m pytest
 
 GitHub Actions runs the same tests on every push and pull request.
 
+## Checking the adviser's answers
+
+`evals/adviser/` is a test set for the adviser: 15 questions a person might ask
+about the sample statement ("Can I afford a ₹1,500 dinner out this month?",
+"Which of my rules need attention right now?", "Is anything on my cooling-off
+list ready?", "How much did I spend on Swiggy?" and so on), each with the facts
+a good answer must contain, worked out from the sample data. The questions and
+their facts are in `evals/adviser/cases.py`.
+
+Each question is asked against a throwaway database holding the sample
+statement plus three rules (Eating out ₹4,000, Groceries ₹3,000, Shopping
+₹2,000), two cooling-off items and a savings goal. Your own `instance/`
+database is never touched.
+
+Run it against the real model with your own credentials (it makes several API
+calls per question, so it costs a little each run):
+
+```bash
+python -m evals.adviser                       # all questions
+python -m evals.adviser --case afford_dinner  # one question (repeat --case for more)
+python -m evals.adviser --list                # the questions and their ids
+python -m evals.adviser --json results.json   # also save every answer
+```
+
+Or as tests, one per question, which `python -m pytest` otherwise skips:
+
+```bash
+FINDISCI_ADVISER_EVAL=1 python -m pytest -m adviser_live -v
+```
+
+`python -m evals.adviser --offline` needs no key: it replays a reference answer
+for each question through the real adviser loop, to check the eval itself. The
+normal test run does the same, and also works the expected figures out again
+straight from the CSV.
+
+**Reading the scores.** Each question gets a line like
+
+```
+FAIL  0.80  eating_out_status   verdict=not_yes_no
+      missing: 9 days left
+      contradicts the data: counts eating out after 22 November (₹4,202 is the whole month)
+```
+
+- The number is the share of required facts the answer contained, from 0 to 1.
+- **missing** names a fact the answer left out.
+- **contradicts the data** means the answer said something the data rules out:
+  a verdict that can't be right (a "yes" to a dinner that breaks the rule), a
+  figure known to be wrong (eating out without the Swiggy refund), or a claim
+  such as "Groceries is over its limit".
+- **unchecked figures** is a warning, not a failure: rupee amounts in the answer
+  that no tool returned, usually a sum the model did itself.
+
+A question passes when every fact is there and nothing contradicts the data.
+The summary line gives how many passed and the average score. The model's
+answers vary between runs, so run it a few times before reading much into a
+single failure. The exit status is 0 when everything passed, 1 when something
+failed and 2 when it couldn't run (for example, no credentials).
+
 ## Layout
 
 ```
@@ -264,10 +322,12 @@ findisci/
   cli.py             flask setup / create-user / set-password / list-users / assign-unowned /
                      import-statement / import-v1 / weekly-review / ask / scheduled-run / scheduler
 migrations/          Alembic migrations (Flask-Migrate)
+evals/adviser/       the adviser's test set: questions, expected facts, scorer (python -m evals.adviser)
 samples/             synthetic statement for trying it out and for tests
 scripts/try_mcp.py   talks to the MCP server over stdio, no model needed
 docs/agents.md       how tool calling, the MCP server, scheduled runs and the planning adviser work
-tests/               pytest (the agent tests use a fake model, so they're offline and free)
+tests/               pytest (the agent tests use a fake model, so they're offline and free;
+                     tests/test_adviser_eval_live.py is the one exception, and only runs when asked)
 ```
 
 After changing a model, create a migration with
