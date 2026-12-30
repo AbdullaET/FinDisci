@@ -5,6 +5,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from .. import nudges as speaker
 from ..extensions import db
 from ..models import JobRun, Nudge, utc_naive
+from ..owner import owned_or_404
 
 bp = Blueprint("nudges", __name__, url_prefix="/nudges")
 
@@ -43,7 +44,7 @@ def check():
 
 @bp.route("/<int:nudge_id>/dismiss", methods=["POST"])
 def dismiss(nudge_id):
-    speaker.dismiss(db.get_or_404(Nudge, nudge_id))
+    speaker.dismiss(owned_or_404(Nudge, nudge_id))
     db.session.commit()
     return _back()
 

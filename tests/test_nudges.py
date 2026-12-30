@@ -68,7 +68,7 @@ def _purchase(name, hours_ago, wait=48, amount=1800000, base=DEC_3):
     return item
 
 
-def test_cooling_off_item_speaks_when_its_wait_is_over(app):
+def test_cooling_off_item_speaks_when_its_wait_is_over(app, owner):
     early = _purchase("Headphones", hours_ago=47)
     assert nudges.check(DEC_3).created == []
     result = nudges.check(DEC_3 + timedelta(hours=2))
@@ -90,7 +90,7 @@ def test_daily_cap_says_the_most_important_first_and_holds_the_rest(eating_out_r
     assert [n.kind for n in later.created] == ["cooling_off_ready"]
 
 
-def test_held_nudges_that_stop_being_true_are_never_said(app):
+def test_held_nudges_that_stop_being_true_are_never_said(app, owner):
     item = _purchase("Phone", hours_ago=100)
     nudges.speak_up(nudges.find_candidates(DEC_3), DEC_3, cap=0)
     item.status = "dropped"

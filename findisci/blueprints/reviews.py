@@ -8,6 +8,7 @@ from ..agent.data import default_review_week, week_bounds
 from ..agent.review import ReviewError, save_review, tool_log_summary, write_weekly_review
 from ..extensions import db
 from ..models import REVIEW_ACCEPTED, REVIEW_PENDING, REVIEW_REJECTED, WeeklyReview
+from ..owner import owned_or_404
 
 bp = Blueprint("reviews", __name__, url_prefix="/reviews")
 
@@ -44,7 +45,7 @@ def write():
 
 @bp.route("/<int:review_id>/decision", methods=["POST"])
 def decide(review_id):
-    review = db.get_or_404(WeeklyReview, review_id)
+    review = owned_or_404(WeeklyReview, review_id)
     decision = request.form.get("decision")
     if decision not in (REVIEW_ACCEPTED, REVIEW_REJECTED, REVIEW_PENDING):
         flash("Choose accept or reject.", "error")

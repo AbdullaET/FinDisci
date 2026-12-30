@@ -25,7 +25,7 @@ def _rule(name, limit_paise):
     return rule
 
 
-def test_eating_out_rule_on_sample_month(app, sample_text):
+def test_eating_out_rule_on_sample_month(app, owner, sample_text):
     import_statement_text(sample_text, "sample_statement.csv")
     rule = _rule("Eating out", 400000)  # ₹4,000
 
@@ -41,7 +41,7 @@ def test_eating_out_rule_on_sample_month(app, sample_text):
     assert status.daily_allowance is None
 
 
-def test_status_mid_month_and_thresholds(app):
+def test_status_mid_month_and_thresholds(app, owner):
     cat = get_or_create_category("Groceries")
     db.session.add(Transaction(date=date(2026, 11, 3), description="BLINKIT", merchant="BLINKIT",
                                amount_paise=300000, direction=DEBIT, category=cat, source="manual"))
@@ -58,7 +58,7 @@ def test_status_mid_month_and_thresholds(app):
     assert rule_status(rule, NOV, today=date(2026, 11, 12)).status == "close"
 
 
-def test_refunds_never_make_spent_negative(app):
+def test_refunds_never_make_spent_negative(app, owner):
     cat = get_or_create_category("Shopping")
     db.session.add(Transaction(date=date(2026, 11, 3), description="AMAZON REFUND", merchant="AMAZON",
                                amount_paise=99900, direction=CREDIT, category=cat, source="manual"))
@@ -66,7 +66,7 @@ def test_refunds_never_make_spent_negative(app):
     assert rule_status(_rule("Shopping", 500000), NOV, today=date(2026, 11, 5)).spent == Decimal("0.00")
 
 
-def test_other_months_dont_count(app):
+def test_other_months_dont_count(app, owner):
     cat = get_or_create_category("Fun")
     db.session.add(Transaction(date=date(2026, 10, 31), description="PVR", merchant="PVR",
                                amount_paise=50000, direction=DEBIT, category=cat, source="manual"))

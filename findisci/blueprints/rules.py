@@ -5,6 +5,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from ..extensions import db
 from ..models import Category, MoneyRule
 from ..money import parse_rupees, to_paise
+from ..owner import owned_or_404
 
 bp = Blueprint("rules", __name__, url_prefix="/rules")
 
@@ -40,7 +41,7 @@ def add():
 
 @bp.route("/<int:rule_id>/edit", methods=["POST"])
 def edit(rule_id):
-    rule = db.get_or_404(MoneyRule, rule_id)
+    rule = owned_or_404(MoneyRule, rule_id)
     try:
         limit = parse_rupees(request.form.get("limit", ""))
         if limit <= 0:
@@ -59,7 +60,7 @@ def edit(rule_id):
 
 @bp.route("/<int:rule_id>/delete", methods=["POST"])
 def delete(rule_id):
-    rule = db.get_or_404(MoneyRule, rule_id)
+    rule = owned_or_404(MoneyRule, rule_id)
     db.session.delete(rule)
     db.session.commit()
     flash("Rule deleted.", "success")

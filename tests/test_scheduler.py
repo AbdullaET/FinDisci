@@ -122,7 +122,7 @@ def test_a_retry_can_succeed(eating_out_rule):
     assert (run.status, run.attempts) == (JOB_OK, 2)
 
 
-def test_claim_is_once_per_period(app):
+def test_claim_is_once_per_period(app, owner):
     now = datetime(2026, 11, 23, 9, 0)
     run = scheduler.claim("demo", "p1", now)
     assert isinstance(run, JobRun) and run.status == JOB_RUNNING
@@ -154,7 +154,7 @@ def test_one_broken_job_does_not_stop_the_others(eating_out_rule, monkeypatch):
     assert outcomes == {"nudges": scheduler.RAN, "weekly_review": scheduler.FAILED}
 
 
-def test_old_runs_are_pruned(app):
+def test_old_runs_are_pruned(app, owner):
     now = datetime(2026, 11, 24, 9, 0)
     old = scheduler.claim("demo", "old", now - timedelta(days=90))
     scheduler.finish(old, JOB_OK, "", now - timedelta(days=90))

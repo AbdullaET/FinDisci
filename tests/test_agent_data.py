@@ -72,7 +72,7 @@ def test_bad_input_explains_itself(imported, call, message):
         call()
 
 
-def test_goals_and_categories(app):
+def test_goals_and_categories(app, owner):
     from findisci.extensions import db
     from findisci.models import Goal
 

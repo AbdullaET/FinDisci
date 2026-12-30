@@ -10,14 +10,14 @@ from findisci.mcp_server import build_server
 
 def _call(app, name, arguments=None):
     async def go():
-        async with Client(build_server(app)) as client:
+        async with Client(build_server(app, user="admin")) as client:
             return await client.call_tool(name, arguments or {})
     return asyncio.run(go())
 
 
 def test_lists_read_only_tools_and_the_prompts(app):
     async def go():
-        async with Client(build_server(app)) as client:
+        async with Client(build_server(app, user="admin")) as client:
             return await client.list_tools(), await client.list_prompts()
     tools, prompts = asyncio.run(go())
     names = {t.name for t in tools.tools}
@@ -55,7 +55,7 @@ def test_what_if_spend_over_mcp(app, eating_out_rule):
 
 def test_adviser_prompt(app):
     async def go():
-        async with Client(build_server(app)) as client:
+        async with Client(build_server(app, user="admin")) as client:
             return await client.get_prompt("adviser", {"question": "Can I afford a ₹12,000 phone?"})
     result = asyncio.run(go())
     text = result.messages[0].content.text

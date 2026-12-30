@@ -17,6 +17,10 @@ A scheduled agent runs with nobody watching, so each job is written to be:
   so it runs as soon as they are met.
 - **No flood after a gap.** After a week off, only the latest week is reviewed,
   not every week you missed.
+- **One person at a time.** ``run_due_jobs`` runs every job for each active user
+  who has money data, acting as that user (see ``owner.py``), so a job only
+  ever reads and writes that person's records, and each person's runs and
+  nudges are counted separately.
 
 Run it with ``flask --app findisci scheduled-run`` from cron or Windows Task
 Scheduler, or keep ``flask --app findisci scheduler`` open in a terminal.
@@ -32,8 +36,10 @@ from sqlalchemy.exc import IntegrityError
 
 from . import nudges
 from .extensions import db
-from .models import JOB_FAILED, JOB_OK, JOB_RUNNING, JobRun, MoneyRule, Transaction, utc_naive
+from .models import (JOB_FAILED, JOB_OK, JOB_RUNNING, JobRun, MoneyRule, PlannedPurchase,
+                     Transaction, User, utc_naive)
 from .nudges import Candidate, local_now
+from .owner import acting_as, all_owners
 from .rules import month_bounds, rule_status
 
 MAX_ATTEMPTS = 3
@@ -59,10 +65,12 @@ class JobResult:
     period_key: str | None
     outcome: str
     message: str
+    user: str | None = None  # whose data the job ran on
 
     def line(self) -> str:
         period = f" {self.period_key}" if self.period_key else ""
-        return f"{self.job}{period}: {self.outcome}. {self.message}"
+        who = f"{self.user}: " if self.user else ""
+        return f"{who}{self.job}{period}: {self.outcome}. {self.message}"
 
 
 # --- Claiming a period ---------------------------------------------------------
@@ -231,24 +239,46 @@ JOBS = {
 
 
 def prune_runs(now: datetime | None = None) -> int:
+    """Forget finished job records older than ``KEEP_RUNS_FOR``, for everyone."""
     cutoff = utc_naive(now) - KEEP_RUNS_FOR
-    removed = JobRun.query.filter(JobRun.started_at < cutoff, JobRun.status != JOB_RUNNING).delete(
-        synchronize_session=False)
-    db.session.commit()
+    with all_owners():
+        removed = JobRun.query.filter(JobRun.started_at < cutoff, JobRun.status != JOB_RUNNING).delete(
+            synchronize_session=False)
+        db.session.commit()
     return removed
 
 
-def run_due_jobs(now: datetime | None = None, client=None, only: list[str] | None = None) -> list[JobResult]:
-    """Run every job that has work due. One job failing doesn't stop the others."""
+def users_with_data() -> list[User]:
+    """Active users who own a transaction, a money rule or a planned purchase."""
+    owners = set()
+    with all_owners():
+        for model in (Transaction, MoneyRule, PlannedPurchase):
+            owners.update(uid for (uid,) in db.session.query(model.user_id).distinct() if uid)
+    if not owners:
+        return []
+    return User.query.filter(User.id.in_(owners), User.active.is_(True)).order_by(User.id).all()
+
+
+def run_due_jobs(now: datetime | None = None, client=None, only: list[str] | None = None,
+                 user: User | None = None) -> list[JobResult]:
+    """Run every job that has work due, for ``user`` or for everyone with data.
+
+    One job failing doesn't stop the others, and one person's jobs failing
+    doesn't stop anyone else's.
+    """
     results = []
-    for name, job in JOBS.items():
-        if only and name not in only:
-            continue
-        try:
-            results.append(job(now=now, client=client))
-        except Exception as exc:  # noqa: BLE001 - a bug in one job shouldn't stop the rest
-            db.session.rollback()
-            results.append(JobResult(name, None, FAILED, f"{type(exc).__name__}: {exc}"))
+    for person in ([user] if user is not None else users_with_data()):
+        with acting_as(person):
+            for name, job in JOBS.items():
+                if only and name not in only:
+                    continue
+                try:
+                    result = job(now=now, client=client)
+                except Exception as exc:  # noqa: BLE001 - a bug in one job shouldn't stop the rest
+                    db.session.rollback()
+                    result = JobResult(name, None, FAILED, f"{type(exc).__name__}: {exc}")
+                result.user = person.username
+                results.append(result)
     prune_runs(now)
     return results
 

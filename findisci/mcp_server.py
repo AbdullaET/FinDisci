@@ -9,9 +9,15 @@ Run it with ``python -m findisci.mcp_server`` from the repo folder. It talks
 MCP over stdin/stdout, so you don't run it by hand: an MCP client starts it.
 docs/agents.md has the setup for Claude Desktop and Claude Code.
 
+It answers about one person's data: the user named with ``--user NAME`` or
+``FINDISCI_USER``, or the only account when there is just one. With more than
+one account and no name, every tool says so instead of answering.
+
 Every tool is read-only. Nothing here can add, change or delete a transaction,
 rule or goal.
 """
+
+import argparse
 
 from datetime import date
 
@@ -22,6 +28,7 @@ from mcp.types import ToolAnnotations
 from .agent import data
 from .agent.adviser import SYSTEM_PROMPT as ADVISER_PROMPT
 from .agent.review import SYSTEM_PROMPT
+from .owner import OwnerError, acting_as, resolve_user
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False,
                             idempotentHint=True, openWorldHint=False)
@@ -33,8 +40,12 @@ INSTRUCTIONS = (
 )
 
 
-def build_server(app) -> MCPServer:
-    """Make an MCP server whose tools read from ``app``'s database."""
+def build_server(app, user: str | None = None) -> MCPServer:
+    """Make an MCP server whose tools read ``user``'s data from ``app``'s database.
+
+    ``user`` is a username; without it, ``FINDISCI_USER`` or the only account.
+    It's looked up on every call, so a switched-off account stops answering.
+    """
     server = MCPServer(name="findisci", title="FinDisci", instructions=INSTRUCTIONS,
                        version="2.0.0-m4")
 
@@ -45,9 +56,14 @@ def build_server(app) -> MCPServer:
         # with its input (any other exception shows only a generic message).
         with app.app_context():
             try:
-                return fn(*args)
-            except data.ToolInputError as exc:
+                owner = resolve_user(user)
+            except OwnerError as exc:
                 raise ToolError(str(exc)) from exc
+            with acting_as(owner):
+                try:
+                    return fn(*args)
+                except data.ToolInputError as exc:
+                    raise ToolError(str(exc)) from exc
 
     @server.tool(annotations=READ_ONLY)
     def get_spending_summary(start_date: str, end_date: str) -> dict:
@@ -113,10 +129,15 @@ def build_server(app) -> MCPServer:
     return server
 
 
-def main():
+def main(argv=None):
     from . import create_app
 
-    build_server(create_app()).run("stdio")
+    parser = argparse.ArgumentParser(prog="python -m findisci.mcp_server",
+                                     description="FinDisci's read-only tools over MCP (stdio).")
+    parser.add_argument("--user", metavar="NAME", default=None,
+                        help="Whose data to answer about. Default: $FINDISCI_USER, else the only account.")
+    args = parser.parse_args(argv)
+    build_server(create_app(), user=args.user).run("stdio")
 
 
 if __name__ == "__main__":

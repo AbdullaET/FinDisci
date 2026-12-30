@@ -237,6 +237,12 @@ it from its Developer settings), with your own paths, then restart Claude Deskto
 On Windows the command is `C:\\path\\to\\FinDisci\\venv\\Scripts\\python.exe`.
 The server reads the same database as the web app (`instance/findisci.db`).
 
+The server answers about one person's data. With only one account it uses
+that one. With more, name whose data it is: add `"--user", "yourname"` after
+`"findisci.mcp_server"` in `args` (or `-- ... -m findisci.mcp_server --user yourname`
+for Claude Code), or set `FINDISCI_USER`. Until it knows, every tool says so
+instead of answering.
+
 Your figures go to Anthropic when Claude reads them through these tools, the
 same as when the review agent runs.
 
@@ -272,7 +278,9 @@ reviewed, not every week you missed.
 
 Every run is recorded in the `job_runs` table under a period key, such as
 `2026-W47` for the review of 16 to 22 November or `2026-11-24T09` for an hour's
-nudge check. The table has a unique constraint on `(job, period_key)`:
+nudge check. Each person's jobs run separately on their own data (see
+`findisci/owner.py`), so the table has a unique constraint on
+`(user_id, job, period_key)`:
 
 ```python
 def claim(job, period_key, now):
@@ -496,6 +504,9 @@ flask --app findisci ask "Can I afford a ₹12,000 phone this month?" --as-of 20
 flask --app findisci ask "What if I wait until next month?" --follow-up 1
 ```
 
+With more than one account, add `--user yourname` (or set `FINDISCI_USER`); the
+same goes for `weekly-review` below.
+
 The command prints the plan with each step's status, every tool call by round,
 the answer and its reasoning. An answer is usually three to five requests to the
 API, at most 10.
@@ -531,7 +542,9 @@ Each review is a few requests to the API, at most 12.
 ## Running on a schedule
 
 Each run of `flask --app findisci scheduled-run` does whatever is due and exits,
-so any scheduler can call it. Once an hour is plenty. The weekly review needs
+so any scheduler can call it. Once an hour is plenty. It runs the jobs for each
+active account that has money data, one person at a time, and each printed line
+starts with whose jobs it was; `--user NAME` runs just one person's. The weekly review needs
 API credentials that the scheduled task can see: `ant auth login` for your
 user, or `ANTHROPIC_API_KEY` set as a user environment variable. Without them
 the review job waits and the nudge checks still run.
