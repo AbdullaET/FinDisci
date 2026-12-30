@@ -465,6 +465,11 @@ the result carries a note telling the model to fetch today's figures with
 `get_rule_status`. When a tool returns something that can go stale, say so in
 the result itself, where the model will read it.
 
+Like every tool here, it answers only about the signed-in person. Nudges belong
+to a user, and `findisci/owner.py` adds `user_id = <signed-in user>` to every
+query, so `list_nudges` needs no filter of its own. Its tests check that one
+person's adviser never sees another person's nudges.
+
 ### A budget, and a warning before it runs out
 
 A plan can grow, so code sets limits: at most 10 rounds and 16 data tool calls

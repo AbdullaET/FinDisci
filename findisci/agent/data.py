@@ -230,7 +230,8 @@ def list_nudges(include_dismissed=None, limit=None) -> dict:
     (``nudges.check``), because that saves new nudges, and an agent's tools
     must not change your data. A nudge's message quotes the figures as they
     were when it was said, so the result tells the caller to fetch current
-    figures with ``get_rule_status``.
+    figures with ``get_rule_status``. Like every query here, it sees only the
+    current user's nudges (``findisci/owner.py`` adds that filter).
     """
     if limit is None:
         limit = DEFAULT_NUDGES

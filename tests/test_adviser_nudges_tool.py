@@ -6,11 +6,14 @@ from datetime import date, datetime
 import pytest
 
 from findisci import nudges
+from findisci.agent import adviser as adviser_module
 from findisci.agent import data
 from findisci.agent.adviser import ask
 from findisci.agent.tools import run_tool
 from findisci.extensions import db
 from findisci.models import Nudge
+from findisci.owner import acting_as
+from tests.conftest import sign_in
 from tests.fake_anthropic import FakeClient, response, tool_use
 
 NOV_24 = datetime(2026, 11, 24, 9, 0)   # Eating out is close: ₹3,232 of ₹4,000
@@ -95,3 +98,51 @@ def test_the_adviser_can_plan_with_it(close_then_broken):
     results = client.requests[2]["messages"][-1]["content"]
     nudge_result = next(r for r in results if r["tool_use_id"] == "d1")
     assert json.loads(nudge_result["content"])["nudges"][0]["kind"] == "rule_broken"
+
+
+def test_only_the_signed_in_users_nudges(close_then_broken, users):
+    """Nudge rows belong to a user (findisci/owner.py), so each person's adviser sees only theirs."""
+    with acting_as(users["editor"]):
+        db.session.add(Nudge(created_at=NOV_30, kind="cooling_off_ready", priority=30,
+                             dedupe_key="purchase:1:ready", message="Editor's headphones are ready.",
+                             endpoint="cooling_off.index", endpoint_args={}))
+        db.session.commit()
+        mine = data.list_nudges(include_dismissed=True)
+        assert [n["message"] for n in mine["nudges"]] == ["Editor's headphones are ready."]
+        assert mine["total_matching"] == 1
+
+        text, is_error = run_tool("get_nudges", {"include_dismissed": True, "limit": None})
+        assert not is_error and "Eating out" not in text
+
+    with acting_as(users["viewer"]):
+        assert data.list_nudges(include_dismissed=True)["nudges"] == []
+
+    # The admin's own two nudges (made by the fixture), and not the editor's.
+    theirs = data.list_nudges(include_dismissed=True)
+    assert [n["kind"] for n in theirs["nudges"]] == ["rule_broken", "rule_close"]
+
+
+def test_the_adviser_page_reads_only_the_signed_in_users_nudges(app, close_then_broken, users,
+                                                                  monkeypatch):
+    # The admin has nudges; the editor, signed in on the web, has none.
+    plan = {"goal": "See what needs attention.",
+            "steps": [{"step": "See what FinDisci has flagged", "tools": ["get_nudges"]}]}
+    client = FakeClient([
+        response(tool_use("p1", "make_plan", plan)),
+        response(tool_use("d1", "get_nudges", {"include_dismissed": True, "limit": None})),
+        response(tool_use("u1", "update_plan", {"steps": [{"step": plan["steps"][0]["step"],
+                                                           "status": "done"}],
+                                                "reason": "Done."}),
+                 tool_use("s1", "submit_answer", {"answer": "Nothing needs your attention.",
+                                                  "verdict": "not_yes_no",
+                                                  "reasoning": ["FinDisci hasn't flagged anything."],
+                                                  "caveats": [], "follow_ups": []})),
+    ])
+    monkeypatch.setattr(adviser_module, "make_client", lambda: client)
+    browser = sign_in(app.test_client(), "editor")
+    resp = browser.post("/adviser/ask", data={"question": "What should I pay attention to?",
+                                              "as_of": "2026-11-30"})
+    assert resp.status_code == 302
+    results = client.requests[2]["messages"][-1]["content"]
+    nudge_result = json.loads(next(r for r in results if r["tool_use_id"] == "d1")["content"])
+    assert nudge_result["nudges"] == [] and nudge_result["total_matching"] == 0
