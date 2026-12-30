@@ -14,7 +14,7 @@ from datetime import date, timedelta
 from sqlalchemy import case, func
 
 from ..extensions import db
-from ..models import (CREDIT, DEBIT, PURCHASE_WAITING, Category, Goal, MoneyRule,
+from ..models import (CREDIT, DEBIT, PURCHASE_WAITING, Category, Goal, MoneyRule, Nudge,
                       PlannedPurchase, Transaction, utc_naive)
 from ..money import TWO_PLACES, from_paise, to_paise
 from ..periods import parse_month
@@ -25,6 +25,8 @@ MAX_RANGE_DAYS = 366
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 200
 MAX_HISTORY_MONTHS = 12
+DEFAULT_NUDGES = 10
+MAX_NUDGES = 50
 MAX_WHAT_IF_PAISE = 10_00_00_000_00  # ₹10 crore: anything bigger is a typo
 
 
@@ -217,6 +219,48 @@ def cooling_off_list(now=None) -> dict:
                 "wait_over": moment >= p.ready_at,
             }
             for p in items
+        ],
+    }
+
+
+def list_nudges(include_dismissed=None, limit=None) -> dict:
+    """Nudges FinDisci has already shown, most important first, then newest.
+
+    This only reads the ``nudges`` table. It never runs the nudge check
+    (``nudges.check``), because that saves new nudges, and an agent's tools
+    must not change your data. A nudge's message quotes the figures as they
+    were when it was said, so the result tells the caller to fetch current
+    figures with ``get_rule_status``.
+    """
+    if limit is None:
+        limit = DEFAULT_NUDGES
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= MAX_NUDGES:
+        raise ToolInputError(f"limit must be a whole number from 1 to {MAX_NUDGES}.")
+    if include_dismissed is not None and not isinstance(include_dismissed, bool):
+        raise ToolInputError("include_dismissed must be true, false or null.")
+
+    query = Nudge.query
+    if not include_dismissed:
+        query = query.filter(Nudge.dismissed_at.is_(None))
+    matching = query.count()
+    rows = (query.order_by(Nudge.dismissed_at.is_not(None), Nudge.priority,
+                           Nudge.created_at.desc(), Nudge.id.desc())
+            .limit(limit).all())
+    return {
+        "include_dismissed": bool(include_dismissed),
+        "total_matching": matching,
+        "returned": len(rows),
+        "truncated": matching > len(rows),
+        "note": ("Each message quotes figures as they were on said_on. "
+                 "Call get_rule_status for the figures as they are now."),
+        "nudges": [
+            {
+                "said_on": n.created_at.date().isoformat(),
+                "kind": n.kind,
+                "message": n.message,
+                "dismissed": n.dismissed_at is not None,
+            }
+            for n in rows
         ],
     }
 

@@ -100,7 +100,7 @@ def test_monthly_history_defaults_and_errors(imported):
 
 def test_new_tools_run_through_the_dispatcher(eating_out_rule):
     names = {t["name"] for t in ADVISER_DATA_TOOLS}
-    assert names == {"what_if_spend", "get_monthly_history"}
+    assert names == {"what_if_spend", "get_monthly_history", "get_nudges"}
     text, is_error = run_tool("what_if_spend", {"amount": "1500", "category": "Eating out",
                                                 "on_date": "2026-11-22"})
     assert not is_error and json.loads(text)["rules"][0]["would_break"] is True

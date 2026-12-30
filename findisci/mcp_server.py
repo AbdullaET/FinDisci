@@ -106,6 +106,11 @@ def build_server(app, user: str | None = None) -> MCPServer:
         """Money in, money out and optionally one category's net spending for each month up to end_month (YYYY-MM), oldest first, with averages over months that have data. months is 1 to 12, default 3."""
         return run(data.monthly_history, end_month, months, category)
 
+    @server.tool(annotations=READ_ONLY)
+    def get_nudges(include_dismissed: bool = False, limit: int | None = None) -> dict:
+        """Nudges FinDisci has already shown: open ones first, most important first, each with the day it was said, its kind, message and whether it was dismissed. limit is 1 to 50, default 10. Messages quote figures as they were then; call get_rule_status for current ones."""
+        return run(data.list_nudges, include_dismissed, limit)
+
     @server.prompt(title="Ask the FinDisci adviser")
     def adviser(question: str) -> str:
         """Ask a question about your money, answered with a plan, the data tools and step-by-step reasoning."""

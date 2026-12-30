@@ -103,8 +103,9 @@ READ_TOOLS = [
     },
 ]
 
-# Two more read tools for the adviser (milestone 4). They do the arithmetic a
-# "can I afford it?" question needs, so the model never has to.
+# More read tools for the adviser. what_if_spend and get_monthly_history
+# (milestone 4) do the arithmetic a "can I afford it?" question needs, so the
+# model never has to. get_nudges shows what FinDisci has already flagged.
 ADVISER_DATA_TOOLS = [
     {
         "name": "what_if_spend",
@@ -149,6 +150,29 @@ ADVISER_DATA_TOOLS = [
                              "description": "A category name from list_categories, or null for none."},
             },
             "required": ["end_month", "months", "category"],
+            "additionalProperties": False,
+        },
+        "strict": True,
+    },
+    {
+        "name": "get_nudges",
+        "description": (
+            "Nudges FinDisci has already shown the person: a rule close to or over its limit, a rule "
+            "that ended last month over its limit, or a cooling-off item whose wait is over. Each has "
+            "the day it was said, its kind, its message and whether it was dismissed. Open nudges come "
+            "first, most important first. Use it for questions like 'what should I pay attention to?' "
+            "or 'what have you warned me about?'. The figures in a message are as they were on the day "
+            "it was said, so call get_rule_status for current figures."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "include_dismissed": {"type": ["boolean", "null"],
+                                      "description": "True to include dismissed nudges. Null means false."},
+                "limit": {"type": ["integer", "null"],
+                          "description": "How many nudges to return, 1 to 50. Null means 10."},
+            },
+            "required": ["include_dismissed", "limit"],
             "additionalProperties": False,
         },
         "strict": True,
@@ -205,6 +229,7 @@ _HANDLERS = {
     "what_if_spend": lambda a: data.what_if_spend(a["amount"], a.get("category"), a["on_date"]),
     "get_monthly_history": lambda a: data.monthly_history(
         a["end_month"], a.get("months"), a.get("category")),
+    "get_nudges": lambda a: data.list_nudges(a.get("include_dismissed"), a.get("limit")),
 }
 
 DATA_TOOL_NAMES = frozenset(_HANDLERS)

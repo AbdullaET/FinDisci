@@ -23,7 +23,7 @@ def test_lists_read_only_tools_and_the_prompts(app):
     names = {t.name for t in tools.tools}
     assert names == {"get_spending_summary", "get_transactions", "get_rule_status",
                      "list_categories", "list_goals", "get_cooling_off_list",
-                     "what_if_spend", "get_monthly_history"}
+                     "what_if_spend", "get_monthly_history", "get_nudges"}
     assert all(t.annotations.read_only_hint for t in tools.tools)
     assert sorted(p.name for p in prompts.prompts) == ["adviser", "weekly_review"]
 
@@ -61,3 +61,9 @@ def test_adviser_prompt(app):
     text = result.messages[0].content.text
     assert "Can I afford a ₹12,000 phone?" in text and "what_if_spend" in text
     assert "no make_plan" in text
+
+
+def test_get_nudges_over_mcp(app, eating_out_rule):
+    result = _call(app, "get_nudges")
+    assert not result.is_error
+    assert json.loads(result.content[0].text)["nudges"] == []

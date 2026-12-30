@@ -452,6 +452,19 @@ milestone 4 adds two tools that do it in code (`data.py`):
 The general lesson: when a model keeps wanting to calculate something, give it a
 tool that returns the calculated figure. It's cheaper than checking its maths.
 
+### A tool for what FinDisci already flagged
+
+`get_nudges(include_dismissed, limit)` lets the adviser answer "what should I pay
+attention to?" from the nudges FinDisci has already shown (Part 4): open ones
+first, most important first, each with the day it was said and whether it was
+dismissed. It is a good example of keeping an agent's tools read-only. The nudge
+*check* (`nudges.check`) saves new nudges, so the tool doesn't call it; it only
+reads the `nudges` table, and a test checks that calling it leaves the database
+unchanged. A nudge's message also quotes figures as they were on that day, so
+the result carries a note telling the model to fetch today's figures with
+`get_rule_status`. When a tool returns something that can go stale, say so in
+the result itself, where the model will read it.
+
 ### A budget, and a warning before it runs out
 
 A plan can grow, so code sets limits: at most 10 rounds and 16 data tool calls
@@ -498,8 +511,8 @@ The command prints the plan with each step's status, every tool call by round,
 the answer and its reasoning. An answer is usually three to five requests to the
 API, at most 10.
 
-Over MCP, the server now also offers `what_if_spend`, `get_monthly_history` and
-an `adviser` prompt. In Claude Desktop, pick **Ask the FinDisci adviser**, type
+Over MCP, the server now also offers `what_if_spend`, `get_monthly_history`,
+`get_nudges` and an `adviser` prompt. In Claude Desktop, pick **Ask the FinDisci adviser**, type
 your question, and Claude plans in text, then calls the tools itself.
 
 ## Running the review agent
