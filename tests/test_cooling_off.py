@@ -55,7 +55,7 @@ def test_decide_drop_bought_and_undo(client, app):
     assert db.session.get(PlannedPurchase, item.id).status == "bought"
 
 
-def test_cooling_off_tool_lists_waiting_items(app):
+def test_cooling_off_tool_lists_waiting_items(app, owner):
     item = _ready_item()
     result = cooling_off_list()
     assert result["waiting"] == [{"item": "Watch", "amount": "6500.00", "category": None,
@@ -115,10 +115,10 @@ def test_import_checks_for_nudges(client, sample_text, monkeypatch):
     assert b"2 new nudges on the dashboard" in response.data
 
 
-def test_import_command_prints_new_nudges(app, monkeypatch):
+def test_import_command_prints_new_nudges(app, owner, monkeypatch):
     from tests.conftest import SAMPLE
 
     monkeypatch.setattr(nudges, "check", lambda: nudges.SpeakResult(
         created=[Nudge(message="Eating out is over its limit.")], held=0))
-    result = app.test_cli_runner().invoke(args=["import-statement", str(SAMPLE)])
+    result = app.test_cli_runner().invoke(args=["import-statement", "--user", "admin", str(SAMPLE)])
     assert "Nudge: Eating out is over its limit." in result.output

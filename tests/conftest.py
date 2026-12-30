@@ -56,10 +56,31 @@ def app(tmp_path):
 
 @pytest.fixture
 def users(app):
-    """One user for each role, named after it."""
-    from findisci.auth import create_user
+    """One user for each role, named after it.
 
-    return {role: create_user(role, password, role) for role, password in PASSWORDS.items()}
+    Code the test runs outside a web request acts as the admin, so fixtures
+    such as ``imported`` belong to the account ``client`` signs in with.
+    """
+    from findisci.auth import create_user
+    from findisci.owner import acting_as
+
+    made = {role: create_user(role, password, role) for role, password in PASSWORDS.items()}
+    with acting_as(made["admin"]):
+        yield made
+
+
+@pytest.fixture
+def owner(users):
+    """The admin, whose data the fixtures below make."""
+    return users["admin"]
+
+
+def count_everyones(model) -> int:
+    """Rows of ``model`` across every user, to check that nothing was written at all."""
+    from findisci.owner import all_owners
+
+    with all_owners():
+        return model.query.count()
 
 
 def sign_in(client, username, password=None):
@@ -97,8 +118,8 @@ def sample_text():
 
 
 @pytest.fixture
-def imported(app, sample_text):
-    """The app with the synthetic November 2026 statement imported."""
+def imported(app, owner, sample_text):
+    """The app with the synthetic November 2026 statement imported, owned by the admin."""
     from findisci.ingest.service import import_statement_text
 
     import_statement_text(sample_text, "sample_statement.csv")

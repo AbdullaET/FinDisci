@@ -9,7 +9,9 @@ from findisci.auth import LOCK_MINUTES, MAX_FAILED_LOGINS, AuthError, create_use
 from findisci.extensions import db
 from findisci.models import MoneyRule, User
 
-from .conftest import PASSWORDS, _fresh_g_per_request, make_app, sign_in
+from findisci.owner import acting_as
+
+from .conftest import PASSWORDS, _fresh_g_per_request, count_everyones, make_app, sign_in
 
 PUBLIC = {"auth.login", "static"}
 
@@ -43,7 +45,7 @@ def test_every_page_and_action_needs_sign_in(app, anon_client):
 def test_signed_out_post_changes_nothing(app, anon_client):
     category_id = 1
     anon_client.post("/rules/add", data={"category_id": category_id, "limit": "4000"})
-    assert MoneyRule.query.count() == 0
+    assert count_everyones(MoneyRule) == 0
 
 
 def test_sign_in_page_is_public(anon_client, users):
@@ -199,7 +201,7 @@ def test_viewer_cannot_change_anything(app, viewer_client):
             continue
         response = viewer_client.open(url, method=method)
         assert response.status_code == 403, (endpoint, url)
-    assert MoneyRule.query.count() == 0
+    assert count_everyones(MoneyRule) == 0
 
 
 def test_viewer_can_change_own_password_and_sign_out(app, viewer_client):
@@ -210,10 +212,11 @@ def test_viewer_can_change_own_password_and_sign_out(app, viewer_client):
     assert viewer_client.post("/logout").status_code == 302
 
 
-def test_editor_can_change_data_but_not_users(editor_client):
+def test_editor_can_change_data_but_not_users(editor_client, users):
     response = editor_client.post("/rules/add", data={"category_id": 1, "limit": "4000"})
     assert response.status_code == 302
-    assert MoneyRule.query.count() == 1
+    with acting_as(users["editor"]):
+        assert MoneyRule.query.count() == 1
     assert editor_client.get("/users/").status_code == 403
     assert editor_client.post("/users/add", data={"username": "x", "password": "y"}).status_code == 403
     assert b"Users</a>" not in editor_client.get("/").data
@@ -319,11 +322,12 @@ def test_csrf_protects_sign_in_and_every_form(csrf_app):
     assert signed_in.status_code == 302
 
     assert browser.post("/rules/add", data={"category_id": 1, "limit": "4000"}).status_code == 400
-    assert MoneyRule.query.count() == 0
+    assert count_everyones(MoneyRule) == 0
     token = _token(browser.get("/rules/"))
     assert browser.post("/rules/add", data={"category_id": 1, "limit": "4000",
                                             "csrf_token": token}).status_code == 302
-    assert MoneyRule.query.count() == 1
+    with acting_as(User.query.filter_by(username="admin").one()):
+        assert MoneyRule.query.count() == 1
 
 
 def test_every_post_form_carries_a_csrf_token(csrf_app):

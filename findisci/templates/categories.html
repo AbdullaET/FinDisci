@@ -6,17 +6,21 @@
     <div class="col-lg-8">
         <div class="dash-card">
             <h2 class="card-title">Keyword rules</h2>
-            <p class="card-note">When a keyword appears as a whole word in a statement line, the transaction gets that category. Your own merchant fixes always win. Changes apply to new imports.</p>
+            <p class="card-note">When a keyword appears as a whole word in a statement line, the transaction gets that category. Your own merchant fixes always win. Changes apply to new imports.{% if not current_user.is_admin %} Everyone shares these categories and keywords, so only an admin can change them.{% endif %}</p>
             <table class="table table-sm table-flush align-middle">
                 {% for c in categories %}
                 <tr>
                     <td class="fw-medium text-nowrap align-top pt-3">{{ c.name }}</td>
                     <td>
                         {% for k in c.keywords | sort(attribute='keyword') %}
+                        {% if current_user.is_admin %}
                         <form method="POST" action="{{ url_for('categories.delete_keyword', keyword_id=k.id) }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <span class="chip">{{ k.keyword }}
                                 <button title="Remove {{ k.keyword }}" aria-label="Remove {{ k.keyword }}"><i class="bi bi-x"></i></button></span>
                         </form>
+                        {% else %}
+                        <span class="chip">{{ k.keyword }}</span>
+                        {% endif %}
                         {% endfor %}
                     </td>
                 </tr>
@@ -35,6 +39,7 @@
             </table>
         </div>
     </div>
+    {% if current_user.is_admin %}
     <div class="col-lg-4">
         <div class="dash-card">
             <h2 class="card-title">Add a keyword</h2>
@@ -57,5 +62,6 @@
             </form>
         </div>
     </div>
+    {% endif %}
 </div>
 {% endblock %}

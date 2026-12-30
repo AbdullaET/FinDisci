@@ -84,14 +84,26 @@ November 2026.
 ## Signing in and who can do what
 
 Every page, form and the CSV export need a signed-in user; only the sign-in page
-is open. Everyone who signs in sees the same money data, and their **role**
-decides what they can do:
+is open. **Each person sees and changes only their own money data**: their
+transactions and imports, money rules, goals, cooling-off list, nudges, weekly
+reviews, adviser conversations and merchant fixes. That holds for admins too:
+an admin manages who can sign in, not what's in other people's accounts. Their
+**role** decides what they can do with their own data:
 
 | Role | Can do |
 |---|---|
-| admin | everything, plus the **Users** page: add people, change roles, switch accounts off, set a new password |
-| editor | read and change money data, import statements, run the review and adviser |
-| viewer | read everything, change nothing (they can still change their own password) |
+| admin | everything with their own data, plus the **Users** page (add people, change roles, switch accounts off, set a new password) and the shared categories and keyword rules |
+| editor | read and change their own money data, import statements, run the review and adviser |
+| viewer | read their own data, change nothing (they can still change their own password) |
+
+Categories and keyword rules are one list everyone shares, because a keyword
+decides how everyone's next import is sorted, so only admins change them.
+Fixing a transaction's category is your own: it changes your transactions from
+that merchant and your future imports, nobody else's.
+
+How it's enforced is in `findisci/owner.py`: every database query and write
+goes through one check that limits it to the signed-in person's records, so a
+new page is covered without anyone remembering to add a filter.
 
 - Passwords are stored as salted scrypt hashes, never as text. Five wrong
   passwords in a row lock that account for 15 minutes.
@@ -112,10 +124,25 @@ flask --app findisci set-password yourname             # forgotten password; als
 flask --app findisci list-users
 ```
 
-The command line, scheduled runs and the MCP server don't sign in. They read
-the database file directly, so anyone who can run them on your computer can
-already read your data. Keep the `instance/` folder (database and secret key)
-private.
+The command line, scheduled runs and the MCP server don't sign in. Commands
+that read or change money data (`import-statement`, `import-v1`,
+`weekly-review`, `ask`) take `--user NAME`, or `FINDISCI_USER`, to say whose
+data it is; with only one account they use it without being told. They still
+read the database file directly, so anyone who can run them on your computer
+can already read everyone's data. Keep the `instance/` folder (database and
+secret key) private.
+
+### Upgrading from a version where everyone shared the data
+
+`flask setup` runs the migration that gives every record an owner. Everything
+that was already there goes to the first admin (the account you made with
+`create-user`), or to the first account if there's no admin. If you upgrade
+before making any account, the records wait without an owner, nobody sees
+them, and `flask setup` and `create-user` remind you to hand them over:
+
+```bash
+flask --app findisci assign-unowned yourname
+```
 
 ## Weekly review, adviser and the MCP server
 
@@ -214,6 +241,7 @@ GitHub Actions runs the same tests on every push and pull request.
 findisci/
   __init__.py        app factory (create_app)
   auth.py            sign-in, password hashing, CSRF, and the one place access is decided
+  owner.py           whose data it is: every query and write limited to one person's records
   models.py          SQLAlchemy models; money is stored as whole paise
   money.py           paise <-> Decimal, ₹ formatting with Indian grouping
   ingest/            statement parsing (plain Python) and import with de-duplication
@@ -233,8 +261,8 @@ findisci/
   templates/         Jinja + Bootstrap
   static/app.css     design tokens (light and dark) and every style; no colours in templates
   static/vendor/     Bootstrap, Bootstrap Icons and Inter, served locally so the app works offline
-  cli.py             flask setup / create-user / set-password / list-users / import-statement /
-                     import-v1 / weekly-review / ask / scheduled-run / scheduler
+  cli.py             flask setup / create-user / set-password / list-users / assign-unowned /
+                     import-statement / import-v1 / weekly-review / ask / scheduled-run / scheduler
 migrations/          Alembic migrations (Flask-Migrate)
 samples/             synthetic statement for trying it out and for tests
 scripts/try_mcp.py   talks to the MCP server over stdio, no model needed

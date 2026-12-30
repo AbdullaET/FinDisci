@@ -11,6 +11,7 @@ from ..extensions import db
 from ..models import CREDIT, DEBIT, SOURCE_MANUAL, Category, Transaction
 from ..money import parse_rupees, to_paise
 from ..nudges import check as check_nudges
+from ..owner import owned_or_404
 from ..periods import available_months, selected_month
 from ..rules import month_bounds
 
@@ -43,7 +44,7 @@ def index():
 
 @bp.route("/<int:txn_id>/category", methods=["POST"])
 def change_category(txn_id):
-    txn = db.get_or_404(Transaction, txn_id)
+    txn = owned_or_404(Transaction, txn_id)
     category = db.session.get(Category, request.form.get("category_id", type=int) or 0)
     if category is None:
         flash("Pick a category.", "error")
@@ -97,7 +98,7 @@ def add():
 
 @bp.route("/<int:txn_id>/delete", methods=["POST"])
 def delete(txn_id):
-    txn = db.get_or_404(Transaction, txn_id)
+    txn = owned_or_404(Transaction, txn_id)
     db.session.delete(txn)
     db.session.commit()
     flash("Transaction deleted.", "success")

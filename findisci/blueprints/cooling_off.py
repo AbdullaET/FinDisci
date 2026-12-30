@@ -8,6 +8,7 @@ from ..extensions import db
 from ..models import (PURCHASE_BOUGHT, PURCHASE_DROPPED, PURCHASE_WAITING, Category,
                       PlannedPurchase, utc_naive)
 from ..money import format_inr, parse_rupees, to_paise
+from ..owner import owned_or_404
 
 bp = Blueprint("cooling_off", __name__, url_prefix="/cooling-off")
 
@@ -59,7 +60,7 @@ def add():
 
 @bp.route("/<int:item_id>/decide", methods=["POST"])
 def decide(item_id):
-    item = db.get_or_404(PlannedPurchase, item_id)
+    item = owned_or_404(PlannedPurchase, item_id)
     decision = request.form.get("decision")
     if decision not in (PURCHASE_BOUGHT, PURCHASE_DROPPED, PURCHASE_WAITING):
         flash("Choose bought or dropped.", "error")

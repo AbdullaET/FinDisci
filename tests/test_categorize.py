@@ -42,7 +42,7 @@ def test_unmatched_money_in_is_income(app):
     assert (category.name, source) == ("Income", SOURCE_DEFAULT)
 
 
-def test_merchant_correction_beats_keyword(app):
+def test_merchant_correction_beats_keyword(app, owner):
     fun = get_or_create_category("Fun")
     db.session.add(MerchantCategory(merchant="SWIGGY", category=fun))
     db.session.commit()
@@ -50,7 +50,7 @@ def test_merchant_correction_beats_keyword(app):
     assert (category.name, source) == ("Fun", SOURCE_MERCHANT)
 
 
-def test_set_category_sticks_for_the_merchant(app):
+def test_set_category_sticks_for_the_merchant(app, owner):
     unc = get_or_create_category("Uncategorized")
     eating_out = get_or_create_category("Eating out")
     rows = [Transaction(date=date(2026, 11, d), description="UPI-CHAI POINT-1", merchant="CHAI POINT",
